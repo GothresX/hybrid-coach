@@ -5,46 +5,154 @@ import {
   formatWeight,
 } from "./progression.js";
 import {
+  computeStreak,
   daysSinceLastSession,
+  diffDays,
+  getActivityLabel,
   getPlanWeek,
   getScheduledSession,
+  getSessionShortTitle,
   getSessionTitle,
   isStrengthSession,
 } from "./schedule.js";
 
 export function buildAiPromptContext(state, today) {
   const weekNum = getPlanWeek(state, today);
+  const streak = computeStreak(state, today);
   const benchEst = estimateFlatBench1RM(state);
-  const latestBody = [...state.bodyCheckIns].sort((a, b) => b.date.localeCompare(a.date))[0];
-  const recentStrength = [...state.strengthSessions]
-    .filter((s) => !s.isPractice)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 4);
 
-  return [
-    `# Contexto Hybrid Coach — ${state.profile.name} (${today})`,
-    `- Semana del plan: ${weekNum} | Gimnasio: ${state.profile.gymName}`,
-    `- Cuerpo: ${latestBody ? `${latestBody.weightKg} kg, cintura ${latestBody.waistCm ?? "—"} cm (${latestBody.date})` : "sin registro"} | Meta: −0,3 a −0,7 kg/sem`,
-    `- Meta fuerza: 100 kg banca plana (estimado ~${benchEst.estimatedKg} kg) · ${state.profile.goalPullups} dominadas estrictas`,
-    `- Cardio: Bloque ${state.cardioBlock} (${state.cardioGoodRunsInBlock}/4 salidas buenas)`,
+  const bodySorted = [...state.bodyCheckIns].sort((a, b) => a.date.localeCompare(b.date));
+  const recentBody = bodySorted.slice(-4);
+  const latestBody = recentBody[recentBody.length - 1];
+  let weeklyRateText = "";
+  if (recentBody.length >= 2) {
+    const prev = recentBody[recentBody.length - 2];
+    const days = Math.max(1, diffDays(prev.date, latestBody.date));
+    const rate = (((latestBody.weightKg - prev.weightKg) / days) * 7).toFixed(2);
+    weeklyRateText = ` | Tendencia: ${Number(rate) > 0 ? "+" : ""}${rate} kg/sem`;
+  }
+
+  const latestTape = [...state.tapeMeasurements].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const recentStrength = [...state.strengthSessions]
+    .filter((s) => !s.isPractice && diffDays(s.date, today) <= 14)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const fallbackStrength =
+    recentStrength.length > 0
+      ? recentStrength
+      : [...state.strengthSessions]
+          .filter((s) => !s.isPractice)
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 4);
+
+  const recentCardio = [...state.cardioSessions]
+    .filter((c) => diffDays(c.date, today) <= 14)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const recentHome = [...state.homeSessions]
+    .filter((h) => diffDays(h.date, today) <= 14)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const latestTest = [...state.monthlyTests].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const latestFarmers = state.farmersWalks[state.farmersWalks.length - 1];
+
+  const lines = [
+    `# Reporte semanal Hybrid Coach — ${state.profile.name} (${today})`,
+    `- Semana del plan: S${weekNum} | Racha: ${streak.current} d (mejor ${streak.best} d) | Sesiones totales: ${streak.totalSessions}`,
+    `- Gimnasio: ${state.profile.gymName} | Barra: ${state.settings.barWeightKg} kg | Discos: ${state.settings.availablePlatesKg.join(", ")} kg`,
+    `- Cuerpo: ${latestBody ? `${latestBody.weightKg} kg, cintura ${latestBody.waistCm ?? "—"} cm (${latestBody.date})` : "sin registro"}${weeklyRateText} | Meta déficit: −${state.profile.weeklyLossMinKg} a −${state.profile.weeklyLossMaxKg} kg/sem`,
+    `- Cardio: Bloque ${state.cardioBlock} (${state.cardioGoodRunsInBlock}/4 salidas buenas) | Dominadas meta: ${state.profile.goalPullups} | Ref. empuje: ~${benchEst.estimatedKg} kg`,
+  ];
+
+  if (latestTape) {
+    lines.push(
+      `- Cinta (${latestTape.date}): pecho ${latestTape.chestCm ?? "—"} | brazo ${latestTape.armCm ?? "—"} | muslo ${latestTape.thighCm ?? "—"} | cadera ${latestTape.hipCm ?? "—"} | cuello ${latestTape.neckCm ?? "—"} cm`,
+    );
+  }
+
+  lines.push("", "## Fuerza (últimos 14 días / recientes)");
+  if (fallbackStrength.length === 0) {
+    lines.push("- Sin sesiones de fuerza registradas.");
+  } else {
+    for (const sess of fallbackStrength) {
+      const flags = [];
+      if (sess.isDeload) flags.push("descarga");
+      if (sess.exercises.some((e) => e.softReturnApplied)) flags.push("vuelta suave −10%");
+      const flagStr = flags.length ? ` [${flags.join(", ")}]` : "";
+      lines.push(
+        `- ${sess.date} · ${getSessionShortTitle(sess.sessionType)} (${sess.durationMin} min, vol ${Math.round(sess.totalVolumeKg)} kg)${flagStr}:`,
+      );
+      for (const ex of sess.exercises) {
+        const setsStr = ex.sets
+          .map((s) => `${s.weight}${ex.unit === "bw" ? "bw" : ex.unit}×${s.reps}`)
+          .join(" / ");
+        const painStr = ex.pain ? ` [DOLOR: ${ex.pain}]` : "";
+        const swapStr = ex.swappedName ? ` (swap)` : "";
+        lines.push(`  • ${ex.exerciseName}${swapStr}: ${setsStr}${painStr}`);
+      }
+    }
+  }
+
+  lines.push("", "## Cardio (últimos 14 días)");
+  if (recentCardio.length === 0) {
+    lines.push("- Sin sesiones de cardio en los últimos 14 días.");
+  } else {
+    for (const c of recentCardio) {
+      const painStr = c.pain ? ` | DOLOR: ${c.pain}` : "";
+      lines.push(
+        `- ${c.date} · ${getActivityLabel(c.activity)} ${c.durationMin} min | sensación: ${c.effort} | impacto: ${c.impact} | bloque ${c.blockAtTime} (${c.countsForBlock ? "cuenta" : "no cuenta"})${painStr}`,
+      );
+    }
+  }
+
+  lines.push("", "## Circuito en casa (últimos 14 días)");
+  if (recentHome.length === 0) {
+    lines.push("- Sin sesiones en casa en los últimos 14 días.");
+  } else {
+    for (const h of recentHome) {
+      const detail = h.exercises
+        .map((e) => `${e.name}: ${e.rounds.join("/")}${e.mode === "seconds" ? "s" : ""}`)
+        .join(" | ");
+      lines.push(
+        `- ${h.date} (${h.roundsCompleted} rondas${h.extendedRestUsed ? ", usó descanso 90s" : ""}): ${detail}`,
+      );
+    }
+  }
+
+  if (latestTest || latestFarmers) {
+    lines.push("", "## Pruebas y extras");
+    if (latestTest) {
+      lines.push(
+        `- Prueba mensual (${latestTest.date}, ${latestTest.status}): dom ${latestTest.pullups ?? "—"} | flex ${latestTest.pushups ?? "—"} | plancha ${latestTest.plankSec ?? "—"}s | 2km ${latestTest.run2kmSec ?? "—"}s`,
+      );
+    }
+    if (latestFarmers) {
+      lines.push(
+        `- Farmer's Walk (${latestFarmers.date}, ${latestFarmers.location}): ${latestFarmers.weightKg} kg × ${latestFarmers.durationSec}s`,
+      );
+    }
+  }
+
+  lines.push("", "## Pesos y descansos actuales del plan");
+  for (const ex of state.exercises) {
+    const tags = [];
+    if (ex.needsCalibration) tags.push("calibrar");
+    if (ex.watchNote) tags.push(ex.watchNote);
+    lines.push(
+      `- [${getSessionShortTitle(ex.sessionId)}] ${ex.name}: ${formatWeight(ex.currentWeight, ex.unit, { isAssisted: ex.isAssisted, perHand: ex.perHand })} (${ex.sets}×${ex.repMin}-${ex.repMax}, desc ${ex.restSec}s)${tags.length ? ` — ${tags.join(" | ")}` : ""}`,
+    );
+  }
+
+  lines.push("", "## Libreta reciente");
+  for (const note of state.notebook.slice(-10)) {
+    lines.push(`- [${note.date} · ${note.category}] ${note.text}`);
+  }
+
+  lines.push(
     "",
-    "## Últimas sesiones de fuerza",
-    ...recentStrength.map(
-      (sess) =>
-        `- ${sess.date} (${getSessionTitle(sess.sessionType)}, ${sess.durationMin} min): ` +
-        sess.exercises
-          .map(
-            (ex) =>
-              `${ex.exerciseName} ${ex.sets.map((s) => `${s.weight}${ex.unit}×${s.reps}`).join("/")}`,
-          )
-          .join(" | "),
-    ),
-    "",
-    "## Libreta reciente del coach",
-    ...state.notebook.slice(-6).map((note) => `- [${note.date}] ${note.text}`),
-    "",
-    "Analiza mi semana y dame máximo 4 ajustes concretos (peso, reps, descanso o cardio) en formato corto y accionable.",
-  ].join("\n");
+    "Revisa mi semana completa (fuerza, cardio, casa, dolores y peso corporal) y dime qué ajustes concretos hacemos en la app para la próxima semana.",
+  );
+
+  return lines.join("\n");
 }
 
 export function replyLocalCoach(question, state, today) {

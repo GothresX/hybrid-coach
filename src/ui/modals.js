@@ -192,7 +192,7 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
     const latest = [...state.bodyCheckIns].sort((a, b) => b.date.localeCompare(a.date))[0];
     title = "Check-in de peso y cintura";
     body = `
-      <div class="muted">Meta: bajar 0,3–0,7 kg/sem manteniendo o subiendo fuerza. Último: ${latest ? `${latest.weightKg} kg / ${latest.waistCm ?? "—"} cm (${latest.date})` : "sin datos"}.</div>
+      <div class="muted">Meta: bajar 0,3–0,5 kg/sem con proteína alta (~170–190 g/día) para proteger tu fuerza. Último: ${latest ? `${latest.weightKg} kg / ${latest.waistCm ?? "—"} cm (${latest.date})` : "sin datos"}.</div>
       <div class="form-grid-2">
         <div class="field">
           <label for="ci-weight">Peso en ayunas (kg)</label>
@@ -453,7 +453,7 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
       </div>
 
       <div class="card card-compact" style="display:flex;flex-direction:column;gap:8px">
-        <div class="warmup-title">Versión y datos (v2.2.1)</div>
+        <div class="warmup-title">Versión y datos (v2.3.0)</div>
         <button class="btn btn-primary btn-sm btn-block" data-action="check-update">
           ${icon("refresh", 16)} Buscar actualización de la app
         </button>

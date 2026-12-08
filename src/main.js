@@ -7,6 +7,7 @@ import {
   calculatePrescription,
   evaluateSessionOutcome,
   suggestNextWarmupSet,
+  syncMatchingExercises,
   toKgEquivalent,
 } from "./logic/progression.js";
 import {
@@ -54,7 +55,7 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
-const APP_VERSION = "v2.2.1";
+const APP_VERSION = "v2.3.0";
 const wakeLock = new WakeLockManager();
 
 let state;
@@ -548,6 +549,7 @@ function finishWorkout() {
         ex.currentWeight = outcome.nextWeight;
         nextChanges.push(`${ex.name}: ${outcome.reason}`);
       }
+      syncMatchingExercises(state, ex);
     }
   }
 
@@ -1100,6 +1102,7 @@ function attachEventListeners() {
         const step = Number(document.getElementById("prob-step")?.value || ex.step);
         ex.unit = unit;
         ex.step = Math.max(0.5, step);
+        syncMatchingExercises(state, ex);
         persist();
         activeModal = null;
         showToast(`Actualizado: ${ex.unit} (salto ${ex.step})`);
@@ -1120,6 +1123,7 @@ function attachEventListeners() {
         ex.machineProfiles.push({ id: profileId, label, unit, step, createdAt: today });
         ex.needsCalibration = true;
         ex.watchNote = `Nueva máquina (${label}) desde ${today}: historial separado.`;
+        syncMatchingExercises(state, ex);
         state.notebook.push({
           id: `nb_${Date.now()}`,
           date: today,
@@ -1142,6 +1146,7 @@ function attachEventListeners() {
         ex.currentWeight = Math.max(0, weight);
         ex.restSec = Math.max(45, rest);
         ex.watchNote = note || undefined;
+        syncMatchingExercises(state, ex);
         persist();
         activeModal = null;
         showToast(`Guardado: ${ex.name}`);
@@ -1497,6 +1502,7 @@ function attachEventListeners() {
           const ex = state.exercises.find((item) => item.id === alert.exerciseId);
           if (ex) {
             ex.currentWeight = alert.suggestedWeight;
+            syncMatchingExercises(state, ex);
             state.dismissedAlerts[alertId] = addDays(today, 14);
             persist();
             showToast(`${ex.name} → ${ex.currentWeight} ${ex.unit}`);
@@ -1537,7 +1543,7 @@ function attachEventListeners() {
         if (navigator.clipboard?.writeText) {
           navigator.clipboard
             .writeText(prompt)
-            .then(() => showToast("Resumen copiado al portapapeles"))
+            .then(() => showToast("Reporte semanal copiado — pégalo en el chat"))
             .catch(() => {
               activeModal = { type: "share_prompt", text: prompt };
               render();
@@ -1575,7 +1581,10 @@ function attachEventListeners() {
             proposal.newWeight !== undefined
           ) {
             const ex = state.exercises.find((item) => item.id === proposal.exerciseId);
-            if (ex) ex.currentWeight = proposal.newWeight;
+            if (ex) {
+              ex.currentWeight = proposal.newWeight;
+              syncMatchingExercises(state, ex);
+            }
           } else if (proposal.actionType === "cardio_block" && proposal.newBlock) {
             state.cardioBlock = proposal.newBlock;
             state.cardioGoodRunsInBlock = 0;

@@ -471,7 +471,7 @@ function renderHomeCircuitView(ctx, isTestWeek, doneToday) {
   return `
     <div class="card" style="display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span class="muted">4 rondas · descanso 60 s (90 s si baja)</span>
+        <span class="muted">4 rondas · técnica/metabólica (2–3 RIR) · descanso 60 s</span>
         ${doneToday ? `<span class="tag tag-green">${icon("check", 13)} Hecho</span>` : ""}
       </div>
 
@@ -724,7 +724,7 @@ export function renderProgressView(ctx) {
         <div class="card-header" style="margin:0">
           <div>
             <h3 class="section-title">Peso y cintura</h3>
-            <div class="muted">Meta: −0,3 a −0,7 kg/sem · Último: ${latestBody ? `${latestBody.weightKg} kg / ${latestBody.waistCm ?? "—"} cm` : "—"}</div>
+            <div class="muted">Meta: −0,3 a −0,5 kg/sem · Último: ${latestBody ? `${latestBody.weightKg} kg / ${latestBody.waistCm ?? "—"} cm` : "—"}</div>
           </div>
           <button class="btn btn-primary btn-sm" data-action="open-modal" data-modal="body_checkin">${icon("plus", 15)} Nuevo</button>
         </div>
@@ -844,7 +844,7 @@ export function renderProgressView(ctx) {
 
       <div>
         <div style="display:flex;justify-content:space-between;align-items:baseline">
-          <strong>Press Banca Plana (Meta 100 kg)</strong>
+          <strong>Fuerza de empuje (Ref. 100 kg banca)</strong>
           <strong class="num">~${benchEst.estimatedKg} / 100 kg</strong>
         </div>
         <div class="goal-bar-track"><div class="goal-bar-fill" style="width:${benchEst.progressPct}%"></div></div>
@@ -910,11 +910,11 @@ export function renderCoachView(ctx) {
       </div>
 
       <div class="btn-row">
-        <button class="btn btn-primary btn-sm btn-grow" data-action="run-weekly-review">
-          ${icon("refresh", 16)} Generar revisión ahora
+        <button class="btn btn-primary btn-sm btn-grow" data-action="copy-ai-prompt" title="Copiar reporte semanal completo">
+          ${icon("copy", 16)} Copiar reporte semanal
         </button>
-        <button class="btn btn-secondary btn-sm" data-action="copy-ai-prompt" title="Copiar contexto para otra IA">
-          ${icon("copy", 16)} Copiar para IA
+        <button class="btn btn-secondary btn-sm" data-action="run-weekly-review">
+          ${icon("refresh", 16)} Revisión local
         </button>
       </div>
 

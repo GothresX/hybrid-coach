@@ -31,8 +31,57 @@ export function formatWeight(weight, unit, opts) {
   return `${text} ${unit}`;
 }
 
+export function normalizeExerciseName(name) {
+  return String(name ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function getMatchingExercises(state, exercise) {
+  if (!exercise) return [];
+  const key = normalizeExerciseName(exercise.name);
+  return state.exercises.filter(
+    (other) =>
+      other.id !== exercise.id &&
+      ((exercise.syncGroup && other.syncGroup === exercise.syncGroup) ||
+        (key.length > 0 && normalizeExerciseName(other.name) === key)),
+  );
+}
+
+export function syncMatchingExercises(state, sourceExercise) {
+  const siblings = getMatchingExercises(state, sourceExercise);
+  for (const sibling of siblings) {
+    sibling.currentWeight = sourceExercise.currentWeight;
+    sibling.bestWeight = sourceExercise.bestWeight;
+    sibling.unit = sourceExercise.unit;
+    sibling.step = sourceExercise.step;
+    sibling.machineProfileId = sourceExercise.machineProfileId;
+    sibling.needsCalibration = sourceExercise.needsCalibration;
+    if (Array.isArray(sourceExercise.machineProfiles)) {
+      const existingIds = new Set(sibling.machineProfiles.map((m) => m.id));
+      for (const prof of sourceExercise.machineProfiles) {
+        if (!existingIds.has(prof.id)) {
+          sibling.machineProfiles.push({ ...prof });
+        }
+      }
+    }
+  }
+  return siblings.length;
+}
+
 export function getExerciseHistory(state, exerciseId, matchMachineProfile = true) {
-  const activeProfileId = state.exercises.find((ex) => ex.id === exerciseId)?.machineProfileId;
+  const exercise = state.exercises.find((ex) => ex.id === exerciseId);
+  const activeProfileId = exercise?.machineProfileId;
+  const matchingIds = new Set([exerciseId]);
+  if (exercise) {
+    for (const sib of getMatchingExercises(state, exercise)) {
+      matchingIds.add(sib.id);
+    }
+  }
+
   const history = [];
   const sessions = [...state.strengthSessions]
     .filter((s) => !s.isPractice && !s.isDeload)
@@ -40,7 +89,7 @@ export function getExerciseHistory(state, exerciseId, matchMachineProfile = true
 
   for (const session of sessions) {
     const log = session.exercises.find(
-      (item) => item.exerciseId === exerciseId && item.sets.length > 0,
+      (item) => matchingIds.has(item.exerciseId) && item.sets.length > 0,
     );
     if (!log) continue;
     if (matchMachineProfile && activeProfileId && log.machineProfileId !== activeProfileId) {

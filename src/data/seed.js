@@ -2,7 +2,7 @@ import { DEFAULT_EXERCISES, DEFAULT_HOME_CIRCUIT } from "./program.js";
 
 export function createSeedState() {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     profile: {
       name: "Sergio Gómez",
       heightCm: 180,
@@ -10,7 +10,7 @@ export function createSeedState() {
       goalFlatBenchKg: 100,
       goalPullups: 8,
       weeklyLossMinKg: 0.3,
-      weeklyLossMaxKg: 0.7,
+      weeklyLossMaxKg: 0.5,
       baselinePullups: 3,
     },
     settings: {

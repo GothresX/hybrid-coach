@@ -199,7 +199,7 @@ export function detectAlerts(state, today) {
         id: "weight_waist_up",
         severity: "warn",
         title: "Peso y cintura subiendo 3 registros seguidos",
-        body: "Revisa calorías líquidas, snacks entre comidas y porciones para volver a la meta de −0,3 a −0,7 kg/sem.",
+        body: "Revisa calorías líquidas, snacks entre comidas y porciones para volver a la meta de −0,3 a −0,5 kg/sem.",
         actionLabel: "Anotar en libreta",
         actionType: "nutrition",
       });

@@ -1,3 +1,4 @@
+import { DEFAULT_EXERCISES, DEFAULT_HOME_CIRCUIT } from "../data/program.js";
 import { createSeedState } from "../data/seed.js";
 
 const DB_NAME = "hybrid_coach_sergio_v2";
@@ -34,10 +35,54 @@ function openDb() {
   });
 }
 
+export function migrateState(state) {
+  let migrated = false;
+  const version = Number(state.schemaVersion ?? 1);
+
+  if (version < 3) {
+    // 1. Optimize weekly deficit goal to protect strength (0.3 - 0.5 kg/wk)
+    if (state.profile.weeklyLossMaxKg === 0.7) {
+      state.profile.weeklyLossMaxKg = 0.5;
+    }
+
+    // 2. Replace duplicate Monday overhead triceps with Pushdown for variety & elbow care
+    const pushdownTemplate = DEFAULT_EXERCISES.find((e) => e.id === "triceps_pushdown_b");
+    const oldTriIdx = state.exercises.findIndex((e) => e.id === "overhead_triceps_ext_b");
+    if (pushdownTemplate && oldTriIdx >= 0) {
+      state.exercises[oldTriIdx] = structuredClone(pushdownTemplate);
+    }
+
+    // 3. Upgrade Thursday home circuit to low-interference / low-impact version
+    const hasLegacyHome = state.homeCircuit.some(
+      (item) =>
+        (item.id === "hc_jumps" && /saltos|lazo/i.test(item.name)) ||
+        (item.id === "hc_pullups" && /5\s*s/i.test(item.name)),
+    );
+    if (hasLegacyHome) {
+      state.homeCircuit = structuredClone(DEFAULT_HOME_CIRCUIT);
+    }
+
+    // 4. Record adjustment in notebook once
+    if (!state.notebook.some((n) => n.id === "nb_mig_v3")) {
+      state.notebook.push({
+        id: "nb_mig_v3",
+        date: new Date().toISOString().slice(0, 10),
+        category: "decision",
+        text: "Plan optimizado (v2.3): lunes cambia tríceps a pushdown en polea, jueves ajustado a circuito técnico sin saltos (protege Lower y Upper A) y meta de déficit ajustada a 0,3–0,5 kg/sem.",
+      });
+    }
+
+    state.schemaVersion = 3;
+    migrated = true;
+  }
+
+  return { state, migrated };
+}
+
 export function normalizeState(raw) {
   const base = createSeedState();
   if (!raw || typeof raw !== "object") return base;
-  return {
+  const merged = {
     ...base,
     ...raw,
     profile: { ...base.profile, ...(raw.profile ?? {}) },
@@ -63,6 +108,7 @@ export function normalizeState(raw) {
     weeklyReviews: Array.isArray(raw.weeklyReviews) ? raw.weeklyReviews : [],
     chatHistory: Array.isArray(raw.chatHistory) ? raw.chatHistory : [],
   };
+  return migrateState(merged).state;
 }
 
 export async function loadState() {
@@ -75,7 +121,11 @@ export async function loadState() {
         req.onerror = () => resolve(undefined);
       });
       if (stored && stored.schemaVersion) {
+        const prevVer = stored.schemaVersion;
         cachedState = normalizeState(stored);
+        if (cachedState.schemaVersion !== prevVer) {
+          await saveState(cachedState);
+        }
         return cachedState;
       }
     } catch {}
@@ -86,7 +136,11 @@ export async function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.schemaVersion) {
+        const prevVer = parsed.schemaVersion;
         cachedState = normalizeState(parsed);
+        if (cachedState.schemaVersion !== prevVer) {
+          await saveState(cachedState);
+        }
         return cachedState;
       }
     }
