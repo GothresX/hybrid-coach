@@ -55,7 +55,7 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
-const APP_VERSION = "v2.6.0";
+const APP_VERSION = "v2.7.0";
 const wakeLock = new WakeLockManager();
 
 let state;
@@ -317,7 +317,7 @@ function startTicker() {
           cardioTimer.lastBeepSec = -1;
           phaseChanged = true;
           playIntervalCue(
-            nextStep.kind === "run" ? "run" : "walk",
+            nextStep.kind === "run" ? "run" : nextStep.kind === "cooldown" ? "cooldown" : "walk",
             state.settings.soundEnabled,
             state.settings.vibrateEnabled,
           );
@@ -337,7 +337,7 @@ function startTicker() {
         cardioTimer.remainingSec = remSec;
         if (remSec > 0 && remSec <= 3 && remSec !== cardioTimer.lastBeepSec) {
           cardioTimer.lastBeepSec = remSec;
-          playCountdownTick(state.settings.soundEnabled);
+          playCountdownTick(state.settings.soundEnabled, true);
         }
         const clockEl = document.getElementById("cardio-clock");
         if (clockEl && !phaseChanged) {
@@ -1194,6 +1194,7 @@ function attachEventListeners() {
           cardioTimer.runStartMs = now;
           cardioTimer.elapsedBeforeRunSec = cardioTimer.totalElapsedSec;
           cardioTimer.running = true;
+          playCountdownTick(state.settings.soundEnabled, true);
         }
         syncWakeLock();
         render();
@@ -1226,6 +1227,13 @@ function attachEventListeners() {
         resetCardioTimer(kind);
         syncWakeLock();
         render();
+        break;
+      }
+
+      case "test-cardio-sound": {
+        unlockAudio();
+        playIntervalCue("run", true, state.settings.vibrateEnabled);
+        showToast("Probando alerta de cambio de intervalo");
         break;
       }
 

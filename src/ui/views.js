@@ -460,6 +460,7 @@ function renderCardioView(ctx, sessionKind, doneToday) {
           <button class="btn btn-secondary" data-action="cardio-skip" data-kind="${sessionKind}" aria-label="Siguiente">${icon("skip", 18)}</button>
           <button class="btn btn-secondary" data-action="cardio-reset" data-kind="${sessionKind}" aria-label="Reiniciar">${icon("refresh", 18)}</button>
         </div>
+        <button class="btn btn-ghost btn-sm" data-action="test-cardio-sound">Probar volumen de alerta</button>
       </div>
 
       <div class="divider"></div>
