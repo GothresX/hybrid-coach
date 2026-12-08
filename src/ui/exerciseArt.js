@@ -259,10 +259,46 @@ const IMAGE_EXERCISES = new Set([
   "seated_calf_raise",
 ]);
 
+const SHORT_LABELS = {
+  incline_barbell_press: "Incline",
+  machine_row_neutral: "Row",
+  flat_db_press: "Flat DB",
+  lat_pulldown_wide: "Pulldown",
+  cable_lateral_raise: "Lat Raise",
+  bayesian_cable_curl: "Bayesian",
+  overhead_triceps_ext_a: "OH Triceps",
+  assisted_pullup: "Pull-Up",
+  machine_chest_press: "Chest",
+  seated_db_shoulder_press: "Shoulder",
+  seated_db_lateral_raise: "Lat Raise",
+  reverse_pec_deck: "Rev Fly",
+  hammer_curl: "Hammer",
+  triceps_pushdown_b: "Pushdown",
+  cable_shrugs: "Shrugs",
+  free_barbell_squat: "Squat",
+  romanian_deadlift: "RDL",
+  bulgarian_split_squat: "Bulgarian",
+  seated_leg_curl: "Leg Curl",
+  leg_extension: "Leg Ext",
+  seated_calf_raise: "Calves",
+  hanging_knee_raise: "Knee Raise",
+  wall_tibialis_raise: "Tibialis",
+};
+
+export function getShortExerciseLabel(exerciseId, fallbackName = "") {
+  if (SHORT_LABELS[exerciseId]) return SHORT_LABELS[exerciseId];
+  return String(fallbackName)
+    .split(/\s+/)
+    .slice(0, 2)
+    .join(" ");
+}
+
 export function renderExerciseArt(exerciseId, equipment = "bodyweight", size = "sm") {
   const meta = getEquipmentMeta(equipment);
   const hasImg = IMAGE_EXERCISES.has(exerciseId);
-  const cls = `ex-art-box ${size === "lg" ? "ex-art-lg" : "ex-art-sm"}${hasImg ? " has-img" : ""}`;
+  const sizeCls =
+    size === "lg" ? "ex-art-lg" : size === "md" ? "ex-art-md" : "ex-art-sm";
+  const cls = `ex-art-box ${sizeCls}${hasImg ? " has-img" : ""}`;
 
   if (hasImg) {
     return `
@@ -281,6 +317,19 @@ export function renderExerciseArt(exerciseId, equipment = "bodyweight", size = "
       </svg>
       <span class="ex-art-corner-dot" title="${meta.fullLabel}"></span>
     </div>
+  `;
+}
+
+export function renderExerciseCircleThumb(exerciseId, equipment = "bodyweight") {
+  const meta = getEquipmentMeta(equipment);
+  if (IMAGE_EXERCISES.has(exerciseId)) {
+    return `<img class="rail-img" src="./img/exercises/${exerciseId}.jpg" alt="" loading="lazy" decoding="async" />`;
+  }
+  const inner = ART_SVGS[exerciseId] ?? FALLBACK_BY_EQUIPMENT[equipment] ?? ART_SVGS.hc_pushups;
+  return `
+    <svg viewBox="0 0 64 64" class="ex-art-svg rail-svg" style="--eq-color:${meta.color}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      ${inner}
+    </svg>
   `;
 }
 

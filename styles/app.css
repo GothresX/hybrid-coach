@@ -1715,3 +1715,230 @@ textarea:focus-visible {
 .exercise-card.collapsed:active {
   transform: scale(0.99);
 }
+
+
+/* === Circular Exercise Story Rail & Focused Card (v2.6.0) === */
+.ex-art-md {
+  width: 88px;
+  height: 88px;
+  padding: 6px;
+  border-radius: 16px;
+}
+
+.exercise-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  margin: 0 -2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+
+.exercise-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rail-item {
+  flex: 0 0 auto;
+  width: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  scroll-snap-align: center;
+  opacity: 0.68;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.rail-item.active {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.rail-item.done:not(.active) {
+  opacity: 0.86;
+}
+
+.rail-ring {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  padding: 3px;
+  background: #141418;
+  border: 2px solid color-mix(in srgb, var(--eq-color, var(--border-strong)) 55%, transparent);
+  display: grid;
+  place-items: center;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.rail-item.active .rail-ring {
+  border-width: 2.5px;
+  border-color: var(--eq-color, var(--accent-primary-bright));
+  box-shadow: 0 0 0 3px var(--eq-bg, rgba(239, 68, 68, 0.16)),
+    0 4px 14px color-mix(in srgb, var(--eq-color, #ef4444) 38%, transparent);
+  transform: scale(1.05);
+}
+
+.rail-item.done .rail-ring {
+  border-color: var(--accent-success);
+}
+
+.rail-item.done.active .rail-ring {
+  box-shadow: 0 0 0 3px var(--accent-success-soft),
+    0 4px 14px rgba(48, 209, 88, 0.32);
+}
+
+.rail-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #141418;
+  display: grid;
+  place-items: center;
+}
+
+.rail-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rail-svg {
+  width: 78%;
+  height: 78%;
+}
+
+.rail-check-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--accent-success);
+  color: #052e16;
+  border: 2px solid var(--bg-app);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.rail-partial-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1.5px solid var(--eq-color, var(--border-strong));
+}
+
+.rail-label {
+  max-width: 66px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.rail-item.active .rail-label {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.focused-card {
+  gap: 12px;
+}
+
+.focused-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.focused-art-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 16px;
+}
+
+.focused-art-btn:active {
+  transform: scale(0.97);
+}
+
+.focused-hero-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.focused-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.focused-ex-name {
+  font-size: 16.5px;
+  line-height: 1.25;
+}
+
+.focused-submeta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.focused-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pager-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+.pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pager-btn:not(:disabled):active {
+  transform: scale(0.97);
+}

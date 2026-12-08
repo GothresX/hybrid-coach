@@ -30,9 +30,11 @@ import {
 import { escapeHtml, formatShortDate, renderMarkdownSimple } from "../utils/format.js";
 import { renderActivityHeatmap, renderSparkline, renderWeightChart } from "./charts.js";
 import {
-  renderEquipmentLegend,
+  getEquipmentMeta,
+  getShortExerciseLabel,
   renderEquipmentPill,
   renderExerciseArt,
+  renderExerciseCircleThumb,
 } from "./exerciseArt.js";
 import { icon } from "./icons.js";
 
@@ -114,238 +116,269 @@ export function renderTodayView(ctx) {
   }
 
   let bodyHtml = "";
-  if (isStrengthSession(sessionType)) {
+  if (isStrengthSession(sessionType) && exercises.length > 0) {
     const totalLoggedSets = draft
       ? Object.values(draft.loggedSets).reduce((sum, list) => sum + list.length, 0)
       : 0;
 
-    bodyHtml = `
-      ${renderEquipmentLegend()}
-      ${exercises
-        .map((ex, idx) => {
-          const swapped = draft?.swappedExercises[ex.id];
-          const displayEx = swapped
-            ? {
-                ...ex,
-                name: swapped.name,
-                unit: swapped.unit,
-                step: swapped.step,
-                currentWeight: swapped.weight,
-              }
-            : ex;
-          const presc = calculatePrescription(displayEx, state, {
-            isDeload,
-            isSoftReturn: softReturnActive,
-          });
-          const logged = draft?.loggedSets[ex.id] ?? [];
-          const isAllDone = logged.length >= presc.targetSets;
-          const isOpen = Boolean(ctx.openCards[ex.id]);
-          const alreadyWarmed =
-            exercises
-              .slice(0, idx)
-              .map((item) => item.muscleGroup.split(" ")[0].toLowerCase())
-              .includes(displayEx.muscleGroup.split(" ")[0].toLowerCase()) || idx >= 2;
-          const warmups = getWarmupSets(
-            displayEx,
-            presc.targetWeight,
-            alreadyWarmed,
-            state.settings.barWeightKg,
-          );
-          const hasCustomWarmups = ex.customWarmups !== undefined;
-          const tagCls =
-            presc.tag === "Subir peso" ? "up" : presc.tag === "Bajar peso" ? "warn" : "";
-          const summaryLine =
-            displayEx.unit === "bw"
-              ? `BW × ${presc.repMin}–${presc.repMax}`
-              : `${formatWeight(presc.targetWeight, displayEx.unit, { isAssisted: displayEx.isAssisted, perHand: displayEx.perHand })} × ${presc.repMin}–${presc.repMax}`;
+    const activeIdx = Math.max(
+      0,
+      exercises.findIndex((item) => item.id === ctx.selectedExerciseId),
+    );
+    const activeEx = exercises[activeIdx];
+    const prevEx = activeIdx > 0 ? exercises[activeIdx - 1] : null;
+    const nextEx = activeIdx + 1 < exercises.length ? exercises[activeIdx + 1] : null;
 
-          if (!isOpen) {
+    // 1. Horizontal circular exercise story rail
+    const railHtml = `
+      <div class="exercise-rail" id="exercise-rail" role="tablist" aria-label="Ejercicios de la sesión">
+        ${exercises
+          .map((ex, idx) => {
+            const swapped = draft?.swappedExercises[ex.id];
+            const eq = ex.equipment;
+            const meta = getEquipmentMeta(eq);
+            const reqSets = isDeload ? 1 : ex.sets;
+            const loggedCount = draft?.loggedSets[ex.id]?.length ?? 0;
+            const isDone = loggedCount >= reqSets;
+            const isSelected = idx === activeIdx;
+            const shortName = getShortExerciseLabel(ex.id, swapped?.name ?? ex.name);
+
             return `
-              <section class="exercise-card collapsed ${isAllDone ? "all-done" : ""}" aria-label="${escapeHtml(displayEx.name)}">
-                <div class="ex-head">
-                  <button class="ex-head-toggle" data-action="toggle-card" data-ex="${ex.id}" aria-expanded="false">
-                    <div class="ex-title-with-art">
-                      ${renderExerciseArt(ex.id, displayEx.equipment, "sm")}
-                      <div style="min-width:0">
-                        <h2 class="ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
-                        <div class="ex-meta-line">
-                          ${renderEquipmentPill(displayEx.equipment)}
-                          <span class="num">${escapeHtml(summaryLine)}</span>
-                          <span>·</span>
-                          <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-                      <span class="ex-progress-pill ${isAllDone ? "done" : ""} num">
-                        ${isAllDone ? `${icon("check", 12)} ` : ""}${logged.length}/${presc.targetSets}
-                      </span>
-                      <span class="ex-chevron">${icon("chevronDown", 16)}</span>
-                    </div>
-                  </button>
-                </div>
-              </section>
-            `;
-          }
-
-          const firstKey = `${ex.id}_1`;
-          const previewWeight =
-            logged[0]?.weight ?? ctx.setInputs[firstKey]?.weight ?? presc.targetWeight;
-          const plateLoad =
-            displayEx.equipment === "barbell" && displayEx.unit === "kg"
-              ? calculatePlates(
-                  previewWeight,
-                  state.settings.barWeightKg,
-                  state.settings.availablePlatesKg,
-                )
-              : null;
-          const hasDisclosure = plateLoad !== null || Boolean(displayEx.watchNote);
-          const isDetailOpen = Boolean(ctx.expandedExercises[ex.id]);
-          const disclosureParts = [];
-          if (plateLoad) {
-            disclosureParts.push(
-              plateLoad.perSide.length > 0
-                ? `Barra ${plateLoad.barWeightKg} + ${plateLoad.perSide.join("+")}`
-                : "Solo barra",
-            );
-          }
-          if (displayEx.watchNote) disclosureParts.push("Nota");
-
-          const restLabel = formatClock(scaleRestSeconds(displayEx.restSec, state.settings.restScale));
-          const weightColLabel =
-            displayEx.unit === "bw"
-              ? "PESO"
-              : displayEx.isAssisted
-                ? `AYUDA (${displayEx.unit.toUpperCase()})`
-                : displayEx.perHand
-                  ? `${displayEx.unit.toUpperCase()} C/U`
-                  : displayEx.unit.toUpperCase();
-
-          const warmupRowsHtml = warmups
-            .map((w, wi) => {
-              const checked = Boolean(ctx.warmupDone[`${ex.id}_${wi}`]);
-              return `
-                <div class="set-table-row warmup-row ${checked ? "checked" : ""}">
-                  <span class="set-idx warmup-badge">W</span>
-                  <div class="warmup-prev-cell">
-                    <span class="muted" style="font-size:12px;font-weight:600">Aprox.</span>
-                    <button class="warmup-del-btn" data-action="remove-warmup" data-ex="${ex.id}" data-wi="${wi}" aria-label="Quitar aproximación ${wi + 1}">✕</button>
-                  </div>
-                  ${displayEx.unit === "bw" ? '<span class="set-bw-pill">BW</span>' : `<input class="set-input num" type="number" inputmode="decimal" step="${displayEx.step}" min="0" value="${w.weight}" data-action="warmup-input" data-ex="${ex.id}" data-wi="${wi}" data-field="weight" aria-label="Peso aprox ${wi + 1}" />`}
-                  <input class="set-input num" type="number" inputmode="numeric" step="1" min="1" value="${w.reps}" data-action="warmup-input" data-ex="${ex.id}" data-wi="${wi}" data-field="reps" aria-label="Reps aprox ${wi + 1}" />
-                  <button class="set-check-btn ${checked ? "checked" : ""}" data-action="toggle-warmup" data-ex="${ex.id}" data-wi="${wi}" aria-label="${checked ? `Desmarcar aproximación ${wi + 1}` : `Completar aproximación ${wi + 1}`}">
-                    ${icon("check", 18)}
-                  </button>
-                </div>
-              `;
-            })
-            .join("");
-
-          const workRows = [];
-          for (let setIdx = 1; setIdx <= presc.targetSets; setIdx++) {
-            const doneSet = logged.find((item) => item.setIndex === setIdx);
-            const inputKey = `${ex.id}_${setIdx}`;
-            const prevSet = presc.lastSets[setIdx - 1] ?? presc.lastSets[0];
-            const suggestedReps = prevSet
-              ? Math.min(
-                  presc.repMax,
-                  Math.max(
-                    presc.repMin,
-                    prevSet.reps + (presc.tag === "+1 rep/serie" ? 1 : 0),
-                  ),
-                )
-              : presc.repMin;
-            const weightVal = doneSet
-              ? doneSet.weight
-              : (ctx.setInputs[inputKey]?.weight ?? presc.targetWeight);
-            const repsVal = doneSet
-              ? doneSet.reps
-              : (ctx.setInputs[inputKey]?.reps ?? suggestedReps);
-            const prevText = prevSet
-              ? `${prevSet.weight}${prevSet.unit === "bw" ? "" : prevSet.unit}×${prevSet.reps}`
-              : "—";
-
-            workRows.push(`
-              <div class="set-table-row ${doneSet ? "checked" : ""}">
-                <span class="set-idx num">${setIdx}</span>
-                <span class="set-prev-cell num">${escapeHtml(prevText)}</span>
-                ${displayEx.unit === "bw" ? '<span class="set-bw-pill">BW</span>' : `<input class="set-input num" type="number" inputmode="decimal" step="${displayEx.step}" min="0" value="${weightVal}" data-action="set-input" data-ex="${ex.id}" data-set="${setIdx}" data-key="${inputKey}" data-field="weight" aria-label="Peso serie ${setIdx}" />`}
-                <input class="set-input num" type="number" inputmode="numeric" step="1" min="0" value="${repsVal}" data-action="set-input" data-ex="${ex.id}" data-set="${setIdx}" data-key="${inputKey}" data-field="reps" aria-label="Reps serie ${setIdx}" />
-                <button class="set-check-btn ${doneSet ? "checked" : ""}" data-action="toggle-set" data-ex="${ex.id}" data-set="${setIdx}" data-key="${inputKey}" aria-label="${doneSet ? `Desmarcar serie ${setIdx}` : `Completar serie ${setIdx}`}">
-                  ${icon("check", 18)}
-                </button>
-              </div>
-            `);
-          }
-
-          return `
-            <section class="exercise-card ${isAllDone ? "all-done" : ""}" aria-label="${escapeHtml(displayEx.name)}">
-              <div class="ex-head">
-                <button class="ex-head-toggle" data-action="toggle-card" data-ex="${ex.id}" aria-expanded="true">
-                  <div class="ex-title-with-art">
-                    ${renderExerciseArt(ex.id, displayEx.equipment, "sm")}
-                    <div style="min-width:0">
-                      <h2 class="ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
-                      <div class="ex-meta-line">
-                        ${renderEquipmentPill(displayEx.equipment)}
-                        <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
-                        <span>${escapeHtml(presc.effortLabel)}</span>
-                        <span class="num">⏱ ${restLabel}</span>
-                        ${displayEx.perLeg ? "<span>c/pierna</span>" : ""}
-                      </div>
-                    </div>
-                  </div>
-                </button>
-                <div class="ex-head-btns">
-                  <button class="ex-icon-btn" data-action="open-guide" data-ex="${ex.id}" aria-label="Guía de técnica">${icon("info", 18)}</button>
-                  <button class="ex-icon-btn" data-action="open-problem" data-ex="${ex.id}" aria-label="Opciones o problema">${icon("more", 18)}</button>
-                  <button class="ex-icon-btn" data-action="toggle-card" data-ex="${ex.id}" aria-label="Minimizar ejercicio">${icon("chevronUp", 16)}</button>
-                </div>
-              </div>
-
-              ${
-                hasDisclosure
-                  ? `
-                    <button class="disclosure-btn" data-action="toggle-ex-detail" data-ex="${ex.id}" aria-expanded="${isDetailOpen}">
-                      <span class="num">${escapeHtml(disclosureParts.join(" · "))}</span>
-                      ${icon(isDetailOpen ? "chevronUp" : "chevronDown", 15)}
-                    </button>
-                    ${
-                      isDetailOpen
-                        ? `
-                          <div class="disclosure-panel">
-                            ${plateLoad ? renderPlateVisual(plateLoad) : ""}
-                            ${displayEx.watchNote ? `<div class="muted">${escapeHtml(displayEx.watchNote)}</div>` : ""}
-                          </div>
-                        `
+              <button
+                class="rail-item ${isSelected ? "active" : ""} ${isDone ? "done" : ""}"
+                style="--eq-color:${meta.color};--eq-bg:${meta.bg}"
+                data-action="select-exercise"
+                data-ex="${ex.id}"
+                role="tab"
+                aria-selected="${isSelected}"
+                aria-label="${escapeHtml(swapped?.name ?? ex.name)}${isDone ? " (completado)" : ""}"
+              >
+                <span class="rail-ring">
+                  <span class="rail-avatar">
+                    ${renderExerciseCircleThumb(ex.id, eq)}
+                  </span>
+                  ${
+                    isDone
+                      ? `<span class="rail-check-badge">${icon("check", 11)}</span>`
+                      : loggedCount > 0
+                        ? `<span class="rail-partial-badge num">${loggedCount}/${reqSets}</span>`
                         : ""
-                    }
+                  }
+                </span>
+                <span class="rail-label">${escapeHtml(shortName)}</span>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+
+    // 2. Single clean focused exercise card for the selected exercise
+    const swapped = draft?.swappedExercises[activeEx.id];
+    const displayEx = swapped
+      ? {
+          ...activeEx,
+          name: swapped.name,
+          unit: swapped.unit,
+          step: swapped.step,
+          currentWeight: swapped.weight,
+        }
+      : activeEx;
+    const presc = calculatePrescription(displayEx, state, {
+      isDeload,
+      isSoftReturn: softReturnActive,
+    });
+    const logged = draft?.loggedSets[activeEx.id] ?? [];
+    const isAllDone = logged.length >= presc.targetSets;
+    const alreadyWarmed =
+      exercises
+        .slice(0, activeIdx)
+        .map((item) => item.muscleGroup.split(" ")[0].toLowerCase())
+        .includes(displayEx.muscleGroup.split(" ")[0].toLowerCase()) || activeIdx >= 2;
+    const warmups = getWarmupSets(
+      displayEx,
+      presc.targetWeight,
+      alreadyWarmed,
+      state.settings.barWeightKg,
+    );
+    const hasCustomWarmups = activeEx.customWarmups !== undefined;
+    const tagCls =
+      presc.tag === "Subir peso" ? "up" : presc.tag === "Bajar peso" ? "warn" : "";
+
+    const firstKey = `${activeEx.id}_1`;
+    const previewWeight =
+      logged[0]?.weight ?? ctx.setInputs[firstKey]?.weight ?? presc.targetWeight;
+    const plateLoad =
+      displayEx.equipment === "barbell" && displayEx.unit === "kg"
+        ? calculatePlates(
+            previewWeight,
+            state.settings.barWeightKg,
+            state.settings.availablePlatesKg,
+          )
+        : null;
+    const hasDisclosure = plateLoad !== null || Boolean(displayEx.watchNote);
+    const isDetailOpen = Boolean(ctx.expandedExercises[activeEx.id]);
+    const disclosureParts = [];
+    if (plateLoad) {
+      disclosureParts.push(
+        plateLoad.perSide.length > 0
+          ? `Barra ${plateLoad.barWeightKg} + ${plateLoad.perSide.join("+")}`
+          : "Solo barra",
+      );
+    }
+    if (displayEx.watchNote) disclosureParts.push("Nota");
+
+    const restLabel = formatClock(scaleRestSeconds(displayEx.restSec, state.settings.restScale));
+    const weightColLabel =
+      displayEx.unit === "bw"
+        ? "PESO"
+        : displayEx.isAssisted
+          ? `AYUDA (${displayEx.unit.toUpperCase()})`
+          : displayEx.perHand
+            ? `${displayEx.unit.toUpperCase()} C/U`
+            : displayEx.unit.toUpperCase();
+
+    const warmupRowsHtml = warmups
+      .map((w, wi) => {
+        const checked = Boolean(ctx.warmupDone[`${activeEx.id}_${wi}`]);
+        return `
+          <div class="set-table-row warmup-row ${checked ? "checked" : ""}">
+            <span class="set-idx warmup-badge">W</span>
+            <div class="warmup-prev-cell">
+              <span class="muted" style="font-size:12px;font-weight:600">Aprox.</span>
+              <button class="warmup-del-btn" data-action="remove-warmup" data-ex="${activeEx.id}" data-wi="${wi}" aria-label="Quitar aproximación ${wi + 1}">✕</button>
+            </div>
+            ${displayEx.unit === "bw" ? '<span class="set-bw-pill">BW</span>' : `<input class="set-input num" type="number" inputmode="decimal" step="${displayEx.step}" min="0" value="${w.weight}" data-action="warmup-input" data-ex="${activeEx.id}" data-wi="${wi}" data-field="weight" aria-label="Peso aprox ${wi + 1}" />`}
+            <input class="set-input num" type="number" inputmode="numeric" step="1" min="1" value="${w.reps}" data-action="warmup-input" data-ex="${activeEx.id}" data-wi="${wi}" data-field="reps" aria-label="Reps aprox ${wi + 1}" />
+            <button class="set-check-btn ${checked ? "checked" : ""}" data-action="toggle-warmup" data-ex="${activeEx.id}" data-wi="${wi}" aria-label="${checked ? `Desmarcar aproximación ${wi + 1}` : `Completar aproximación ${wi + 1}`}">
+              ${icon("check", 18)}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    const workRows = [];
+    for (let setIdx = 1; setIdx <= presc.targetSets; setIdx++) {
+      const doneSet = logged.find((item) => item.setIndex === setIdx);
+      const inputKey = `${activeEx.id}_${setIdx}`;
+      const prevSet = presc.lastSets[setIdx - 1] ?? presc.lastSets[0];
+      const suggestedReps = prevSet
+        ? Math.min(
+            presc.repMax,
+            Math.max(
+              presc.repMin,
+              prevSet.reps + (presc.tag === "+1 rep/serie" ? 1 : 0),
+            ),
+          )
+        : presc.repMin;
+      const weightVal = doneSet
+        ? doneSet.weight
+        : (ctx.setInputs[inputKey]?.weight ?? presc.targetWeight);
+      const repsVal = doneSet
+        ? doneSet.reps
+        : (ctx.setInputs[inputKey]?.reps ?? suggestedReps);
+      const prevText = prevSet
+        ? `${prevSet.weight}${prevSet.unit === "bw" ? "" : prevSet.unit}×${prevSet.reps}`
+        : "—";
+
+      workRows.push(`
+        <div class="set-table-row ${doneSet ? "checked" : ""}">
+          <span class="set-idx num">${setIdx}</span>
+          <span class="set-prev-cell num">${escapeHtml(prevText)}</span>
+          ${displayEx.unit === "bw" ? '<span class="set-bw-pill">BW</span>' : `<input class="set-input num" type="number" inputmode="decimal" step="${displayEx.step}" min="0" value="${weightVal}" data-action="set-input" data-ex="${activeEx.id}" data-set="${setIdx}" data-key="${inputKey}" data-field="weight" aria-label="Peso serie ${setIdx}" />`}
+          <input class="set-input num" type="number" inputmode="numeric" step="1" min="0" value="${repsVal}" data-action="set-input" data-ex="${activeEx.id}" data-set="${setIdx}" data-key="${inputKey}" data-field="reps" aria-label="Reps serie ${setIdx}" />
+          <button class="set-check-btn ${doneSet ? "checked" : ""}" data-action="toggle-set" data-ex="${activeEx.id}" data-set="${setIdx}" data-key="${inputKey}" aria-label="${doneSet ? `Desmarcar serie ${setIdx}` : `Completar serie ${setIdx}`}">
+            ${icon("check", 18)}
+          </button>
+        </div>
+      `);
+    }
+
+    const activeCardHtml = `
+      <section class="exercise-card focused-card ${isAllDone ? "all-done" : ""}" aria-label="${escapeHtml(displayEx.name)}">
+        <div class="focused-hero">
+          <button class="focused-art-btn" data-action="open-guide" data-ex="${activeEx.id}" aria-label="Ver guía de técnica de ${escapeHtml(displayEx.name)}">
+            ${renderExerciseArt(activeEx.id, displayEx.equipment, "md")}
+          </button>
+          <div class="focused-hero-info">
+            <div class="focused-title-row">
+              <h2 class="ex-name focused-ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
+              <div class="ex-head-btns">
+                <button class="ex-icon-btn" data-action="open-guide" data-ex="${activeEx.id}" aria-label="Guía de técnica">${icon("info", 18)}</button>
+                <button class="ex-icon-btn" data-action="open-problem" data-ex="${activeEx.id}" aria-label="Opciones o problema">${icon("more", 18)}</button>
+              </div>
+            </div>
+            <div class="ex-meta-line">
+              ${renderEquipmentPill(displayEx.equipment)}
+              <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
+            </div>
+            <div class="ex-meta-line focused-submeta">
+              <span>${escapeHtml(presc.effortLabel)}</span>
+              <span>·</span>
+              <span class="num">${presc.targetSets} × ${presc.repMin}–${presc.repMax}</span>
+              <span>·</span>
+              <span class="num">⏱ ${restLabel}</span>
+              ${displayEx.perLeg ? "<span>· c/pierna</span>" : ""}
+            </div>
+          </div>
+        </div>
+
+        ${
+          hasDisclosure
+            ? `
+              <button class="disclosure-btn" data-action="toggle-ex-detail" data-ex="${activeEx.id}" aria-expanded="${isDetailOpen}">
+                <span class="num">${escapeHtml(disclosureParts.join(" · "))}</span>
+                ${icon(isDetailOpen ? "chevronUp" : "chevronDown", 15)}
+              </button>
+              ${
+                isDetailOpen
+                  ? `
+                    <div class="disclosure-panel">
+                      ${plateLoad ? renderPlateVisual(plateLoad) : ""}
+                      ${displayEx.watchNote ? `<div class="muted">${escapeHtml(displayEx.watchNote)}</div>` : ""}
+                    </div>
                   `
                   : ""
               }
+            `
+            : ""
+        }
 
-              <div class="set-table">
-                <div class="set-table-head">
-                  <span>Set</span>
-                  <span>Ant</span>
-                  <span>${weightColLabel}</span>
-                  <span>Reps</span>
-                  <span></span>
-                </div>
-                ${warmupRowsHtml}
-                ${workRows.join("")}
-              </div>
+        <div class="set-table">
+          <div class="set-table-head">
+            <span>Set</span>
+            <span>Ant</span>
+            <span>${weightColLabel}</span>
+            <span>Reps</span>
+            <span></span>
+          </div>
+          ${warmupRowsHtml}
+          ${workRows.join("")}
+        </div>
 
-              <div class="warmup-toolbar">
-                <button class="mini-pill-btn" data-action="add-warmup" data-ex="${ex.id}">
-                  ${icon("plus", 14)} Aprox.
-                </button>
-                ${hasCustomWarmups ? `<button class="mini-pill-btn" data-action="reset-warmup" data-ex="${ex.id}">Restaurar auto</button>` : ""}
-              </div>
-            </section>
-          `;
-        })
-        .join("")}
+        <div class="warmup-toolbar">
+          <button class="mini-pill-btn" data-action="add-warmup" data-ex="${activeEx.id}">
+            ${icon("plus", 14)} Aprox.
+          </button>
+          ${hasCustomWarmups ? `<button class="mini-pill-btn" data-action="reset-warmup" data-ex="${activeEx.id}">Restaurar auto</button>` : ""}
+        </div>
+
+        <div class="focused-pager">
+          <button class="pager-btn" data-action="select-exercise" data-ex="${prevEx ? prevEx.id : ""}" ${prevEx ? "" : "disabled"}>
+            ${icon("chevronLeft", 16)} Anterior
+          </button>
+          <span class="muted num" style="font-size:12px;font-weight:600">${activeIdx + 1} / ${exercises.length}</span>
+          <button class="pager-btn" data-action="select-exercise" data-ex="${nextEx ? nextEx.id : ""}" ${nextEx ? "" : "disabled"}>
+            Siguiente ${icon("chevronRight", 16)}
+          </button>
+        </div>
+      </section>
+    `;
+
+    bodyHtml = `
+      ${railHtml}
+      ${activeCardHtml}
       ${
         totalLoggedSets > 0
           ? `

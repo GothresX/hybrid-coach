@@ -55,7 +55,7 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
-const APP_VERSION = "v2.5.0";
+const APP_VERSION = "v2.6.0";
 const wakeLock = new WakeLockManager();
 
 let state;
@@ -69,8 +69,9 @@ let selectedWeekDate = today;
 let todayViewOverride = null;
 let practiceMode = false;
 let softReturnOverride = null;
-let openCards = {};
-let openCardsKey = "";
+let selectedExerciseId = "";
+let selectedSessionKey = "";
+let shouldCenterActiveCircle = false;
 const warmupDone = {};
 const expandedExercises = {};
 let confirmKey = "";
@@ -171,29 +172,29 @@ function clearWarmupMarks(exerciseId) {
   }
 }
 
-function ensureOpenCardsInitialized() {
+function ensureSelectedExerciseInitialized() {
   if (!state) return;
-  const sessionType = state.activeDraft?.sessionType ?? todayViewOverride ?? getScheduledSession(state, today);
+  const sessionType =
+    state.activeDraft?.sessionType ?? todayViewOverride ?? getScheduledSession(state, today);
   if (!isStrengthSession(sessionType)) return;
   const exercises = state.exercises.filter((ex) => ex.sessionId === sessionType);
   const key = `${today}_${sessionType}`;
 
-  if (openCardsKey !== key || (exercises.length > 0 && !exercises.some((ex) => ex.id in openCards))) {
-    openCardsKey = key;
-    openCards = {};
+  if (
+    selectedSessionKey !== key ||
+    (exercises.length > 0 && !exercises.some((ex) => ex.id === selectedExerciseId))
+  ) {
+    selectedSessionKey = key;
     const weekNum = getPlanWeek(state, today);
     const isDeload = state.activeDraft ? state.activeDraft.isDeload : isDeloadWeek(weekNum);
     const draft = state.activeDraft;
-    const firstPending = (
+    const firstPending =
       exercises.find((ex) => {
         const req = isDeload ? 1 : ex.sets;
         return (draft?.loggedSets[ex.id]?.length ?? 0) < req;
-      }) ?? exercises[0]
-    )?.id;
-
-    for (const ex of exercises) {
-      openCards[ex.id] = ex.id === firstPending;
-    }
+      }) ?? exercises[0];
+    selectedExerciseId = firstPending?.id ?? "";
+    shouldCenterActiveCircle = true;
   }
 }
 
@@ -379,7 +380,8 @@ function startTicker() {
 function render() {
   const root = document.getElementById("app");
   if (!root || !state) return;
-  ensureOpenCardsInitialized();
+  const prevRailScroll = document.getElementById("exercise-rail")?.scrollLeft ?? 0;
+  ensureSelectedExerciseInitialized();
 
   const streak = computeStreak(state, today);
   const alerts = detectAlerts(state, today);
@@ -395,7 +397,7 @@ function render() {
     todayViewOverride,
     practiceMode,
     softReturnOverride,
-    openCards,
+    selectedExerciseId,
     warmupDone,
     expandedExercises,
     confirmKey,
@@ -490,7 +492,17 @@ function render() {
     </div>
   `;
 
-  if (activeTab === "coach") {
+  if (activeTab === "today") {
+    const rail = document.getElementById("exercise-rail");
+    if (rail) {
+      rail.scrollLeft = prevRailScroll;
+      if (shouldCenterActiveCircle) {
+        shouldCenterActiveCircle = false;
+        const activeBtn = rail.querySelector(".rail-item.active");
+        activeBtn?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      }
+    }
+  } else if (activeTab === "coach") {
     const chatBox = document.getElementById("coach-chat-box");
     if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
   }
@@ -586,8 +598,8 @@ function finishWorkout() {
   softReturnOverride = null;
   practiceMode = false;
   confirmKey = "";
-  openCardsKey = "";
-  openCards = {};
+  selectedSessionKey = "";
+  selectedExerciseId = "";
   for (const k of Object.keys(setInputs)) delete setInputs[k];
   clearWarmupMarks();
   persist();
@@ -674,8 +686,8 @@ function attachEventListeners() {
         }
         todayViewOverride = picked;
         softReturnOverride = null;
-        openCardsKey = "";
-        openCards = {};
+        selectedSessionKey = "";
+        selectedExerciseId = "";
         clearWarmupMarks();
         if (picked === "cardio_easy" || picked === "cardio_long") {
           resetCardioTimer(picked);
@@ -702,8 +714,8 @@ function attachEventListeners() {
       case "clear-today-override":
         todayViewOverride = null;
         softReturnOverride = null;
-        openCardsKey = "";
-        openCards = {};
+        selectedSessionKey = "";
+        selectedExerciseId = "";
         clearWarmupMarks();
         activeModal = null;
         render();
@@ -728,11 +740,15 @@ function attachEventListeners() {
         break;
       }
 
-      case "toggle-card": {
+      case "select-exercise": {
         const exId = btn.dataset.ex;
-        ensureOpenCardsInitialized();
-        openCards[exId] = !openCards[exId];
-        render();
+        if (!exId) break;
+        ensureSelectedExerciseInitialized();
+        if (selectedExerciseId !== exId) {
+          selectedExerciseId = exId;
+          shouldCenterActiveCircle = true;
+          render();
+        }
         break;
       }
 
@@ -869,11 +885,11 @@ function attachEventListeners() {
         const ex = state.exercises.find((item) => item.id === exId);
         if (!ex) break;
 
-        ensureOpenCardsInitialized();
+        ensureSelectedExerciseInitialized();
         ensureActiveDraft(ex.sessionId);
         const draft = state.activeDraft;
         const prevSets = structuredClone(draft.loggedSets[exId] ?? []);
-        const prevOpenCards = { ...openCards };
+        const prevSelectedId = selectedExerciseId;
 
         if (prevSets.find((s) => s.setIndex === setIdx)) {
           const updated = prevSets.filter((s) => s.setIndex !== setIdx);
@@ -931,7 +947,6 @@ function attachEventListeners() {
         const scaledRest = scaleRestSeconds(baseRest, state.settings.restScale);
 
         if (prevSets.length < targetSets && nextSets.length >= targetSets) {
-          openCards[exId] = false;
           const nextPending =
             sessionList
               .slice(exIdx + 1)
@@ -943,7 +958,10 @@ function attachEventListeners() {
                 item.id !== exId &&
                 (draft.loggedSets[item.id]?.length ?? 0) < (draft.isDeload ? 1 : item.sets),
             );
-          if (nextPending) openCards[nextPending.id] = true;
+          if (nextPending) {
+            selectedExerciseId = nextPending.id;
+            shouldCenterActiveCircle = true;
+          }
         }
 
         state.activeRestTimer = {
@@ -963,7 +981,8 @@ function attachEventListeners() {
             if (state.activeDraft) {
               state.activeDraft.loggedSets[exId] = prevSets;
               state.activeRestTimer = null;
-              openCards = { ...prevOpenCards };
+              selectedExerciseId = prevSelectedId;
+              shouldCenterActiveCircle = true;
               persist();
               render();
             }
@@ -996,8 +1015,8 @@ function attachEventListeners() {
           state.activeDraft = null;
           state.activeRestTimer = null;
           confirmKey = "";
-          openCardsKey = "";
-          openCards = {};
+          selectedSessionKey = "";
+          selectedExerciseId = "";
           for (const k of Object.keys(setInputs)) delete setInputs[k];
           clearWarmupMarks();
           persist();
@@ -1695,8 +1714,8 @@ function attachEventListeners() {
         if (confirmKey === "reset_seed") {
           state = createSeedState();
           confirmKey = "";
-          openCardsKey = "";
-          openCards = {};
+          selectedSessionKey = "";
+          selectedExerciseId = "";
           for (const k of Object.keys(setInputs)) delete setInputs[k];
           clearWarmupMarks();
           applyTheme();
@@ -1803,8 +1822,8 @@ function attachEventListeners() {
             }
             photos = await loadPhotos();
           }
-          openCardsKey = "";
-          openCards = {};
+          selectedSessionKey = "";
+          selectedExerciseId = "";
           for (const k of Object.keys(setInputs)) delete setInputs[k];
           clearWarmupMarks();
           applyTheme();
@@ -1917,7 +1936,7 @@ function attachEventListeners() {
       if (currentDay !== today) {
         today = currentDay;
         if (weekOffset === 0) selectedWeekDate = today;
-        openCardsKey = "";
+        selectedSessionKey = "";
         render();
       }
     }
