@@ -63,7 +63,6 @@ export function renderTodayView(ctx) {
     const reqSets = isDeload ? 1 : ex.sets;
     return (draft?.loggedSets[ex.id]?.length ?? 0) >= reqSets;
   }).length;
-  const allExpanded = exercises.length > 0 && exercises.every((ex) => Boolean(ctx.openCards[ex.id]));
 
   const subbarHtml = `
     <div class="today-subbar">
@@ -73,7 +72,6 @@ export function renderTodayView(ctx) {
         ${isStrengthSession(sessionType) ? `<span class="num">${completedCount}/${exercises.length}</span> ejercicios` : escapeHtml(getSessionTitle(sessionType))}
       </div>
       <div class="today-subbar-actions">
-        ${isStrengthSession(sessionType) ? `<button class="subbar-toggle-btn" data-action="toggle-all-cards">${allExpanded ? "Minimizar todo" : "Desplegar todo"}</button>` : ""}
         <button class="picker-btn" data-action="open-session-picker">
           <span>Cambiar</span>
           ${icon("chevronDown", 14)}

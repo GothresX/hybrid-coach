@@ -54,6 +54,7 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
+const APP_VERSION = "v2.2.1";
 const wakeLock = new WakeLockManager();
 
 let state;
@@ -729,18 +730,6 @@ function attachEventListeners() {
         const exId = btn.dataset.ex;
         ensureOpenCardsInitialized();
         openCards[exId] = !openCards[exId];
-        render();
-        break;
-      }
-
-      case "toggle-all-cards": {
-        const sessionType =
-          state.activeDraft?.sessionType ?? todayViewOverride ?? getScheduledSession(state, today);
-        if (!isStrengthSession(sessionType)) break;
-        ensureOpenCardsInitialized();
-        const list = state.exercises.filter((ex) => ex.sessionId === sessionType);
-        const expandAll = !(list.length > 0 && list.every((ex) => Boolean(openCards[ex.id])));
-        for (const ex of list) openCards[ex.id] = expandAll;
         render();
         break;
       }
@@ -1667,6 +1656,10 @@ function attachEventListeners() {
         }
         break;
 
+      case "check-update":
+        checkForAppUpdate();
+        break;
+
       case "export-json": {
         // Security: strip API key from exported backup JSON
         const safeState = structuredClone(state);
@@ -1932,6 +1925,51 @@ function registerServiceWorker() {
     };
     if (document.readyState === "complete") doRegister();
     else window.addEventListener("load", doRegister);
+  }
+}
+
+async function checkForAppUpdate() {
+  if (!navigator.onLine) {
+    showToast("Sin internet — conéctate para buscar actualizaciones");
+    return;
+  }
+
+  showToast("Buscando actualización…");
+  try {
+    // Check remote sw.js directly bypassing HTTP cache
+    const res = await fetch(`./sw.js?t=${Date.now()}`, { cache: "no-store" });
+    const remoteSwText = res.ok ? await res.text() : "";
+    const match = remoteSwText.match(/CACHE_VERSION\s*=\s*["']([^"']+)["']/);
+    const remoteVersion = match ? match[1] : null;
+
+    const reg =
+      "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) {
+      await reg.update().catch(() => {});
+    }
+
+    const hasWaiting = Boolean(reg?.waiting || reg?.installing);
+    if (hasWaiting || (remoteVersion && remoteVersion !== APP_VERSION)) {
+      // Clear only app static/runtime caches (IndexedDB & localStorage workouts stay untouched)
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((k) => k.startsWith("hybrid-coach-"))
+            .map((k) => caches.delete(k)),
+        );
+      }
+      if (reg) {
+        await reg.unregister().catch(() => {});
+      }
+      showToast(`Actualizando a ${remoteVersion ?? "nueva versión"}…`);
+      window.setTimeout(() => window.location.reload(), 600);
+      return;
+    }
+
+    showToast(`Ya tienes la última versión (${APP_VERSION})`);
+  } catch {
+    showToast("No se pudo comprobar actualización");
   }
 }
 
