@@ -55,7 +55,7 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
-const APP_VERSION = "v2.3.0";
+const APP_VERSION = "v2.4.0";
 const wakeLock = new WakeLockManager();
 
 let state;

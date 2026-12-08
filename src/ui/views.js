@@ -29,6 +29,11 @@ import {
 } from "../logic/schedule.js";
 import { escapeHtml, formatShortDate, renderMarkdownSimple } from "../utils/format.js";
 import { renderActivityHeatmap, renderSparkline, renderWeightChart } from "./charts.js";
+import {
+  renderEquipmentLegend,
+  renderEquipmentPill,
+  renderExerciseArt,
+} from "./exerciseArt.js";
 import { icon } from "./icons.js";
 
 export function getActiveSessionType(ctx) {
@@ -115,6 +120,7 @@ export function renderTodayView(ctx) {
       : 0;
 
     bodyHtml = `
+      ${renderEquipmentLegend()}
       ${exercises
         .map((ex, idx) => {
           const swapped = draft?.swappedExercises[ex.id];
@@ -158,12 +164,16 @@ export function renderTodayView(ctx) {
               <section class="exercise-card collapsed ${isAllDone ? "all-done" : ""}" aria-label="${escapeHtml(displayEx.name)}">
                 <div class="ex-head">
                   <button class="ex-head-toggle" data-action="toggle-card" data-ex="${ex.id}" aria-expanded="false">
-                    <div style="min-width:0">
-                      <h2 class="ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
-                      <div class="ex-meta-line">
-                        <span class="num">${escapeHtml(summaryLine)}</span>
-                        <span>·</span>
-                        <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
+                    <div class="ex-title-with-art">
+                      ${renderExerciseArt(ex.id, displayEx.equipment, "sm")}
+                      <div style="min-width:0">
+                        <h2 class="ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
+                        <div class="ex-meta-line">
+                          ${renderEquipmentPill(displayEx.equipment)}
+                          <span class="num">${escapeHtml(summaryLine)}</span>
+                          <span>·</span>
+                          <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
+                        </div>
                       </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -272,15 +282,17 @@ export function renderTodayView(ctx) {
             <section class="exercise-card ${isAllDone ? "all-done" : ""}" aria-label="${escapeHtml(displayEx.name)}">
               <div class="ex-head">
                 <button class="ex-head-toggle" data-action="toggle-card" data-ex="${ex.id}" aria-expanded="true">
-                  <div style="min-width:0">
-                    <h2 class="ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
-                    <div class="ex-meta-line">
-                      <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
-                      <span>·</span>
-                      <span>${escapeHtml(presc.effortLabel)}</span>
-                      <span>·</span>
-                      <span class="num">${restLabel}</span>
-                      ${displayEx.perLeg ? "<span>· c/pierna</span>" : ""}
+                  <div class="ex-title-with-art">
+                    ${renderExerciseArt(ex.id, displayEx.equipment, "sm")}
+                    <div style="min-width:0">
+                      <h2 class="ex-name">${escapeHtml(displayEx.name)}${swapped ? ' <span class="muted">(hoy)</span>' : ""}</h2>
+                      <div class="ex-meta-line">
+                        ${renderEquipmentPill(displayEx.equipment)}
+                        <span class="ex-meta-tag ${tagCls}">${escapeHtml(presc.tag)}</span>
+                        <span>${escapeHtml(presc.effortLabel)}</span>
+                        <span class="num">⏱ ${restLabel}</span>
+                        ${displayEx.perLeg ? "<span>c/pierna</span>" : ""}
+                      </div>
                     </div>
                   </div>
                 </button>
@@ -504,10 +516,20 @@ function renderHomeCircuitView(ctx, isTestWeek, doneToday) {
               item.id === "hc_pullups" && bestPullups >= 5
                 ? "Dominadas estrictas (≥5)"
                 : item.name;
+            const homeEq =
+              item.id === "hc_row" || item.id === "hc_lunge" || item.id === "hc_jumps"
+                ? "dumbbell"
+                : "bodyweight";
             return `
               <div class="circuit-row">
-                <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
-                  <strong style="font-size:14px">${escapeHtml(label)}</strong>
+                <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+                  <div class="ex-title-with-art">
+                    ${renderExerciseArt(item.id, homeEq, "sm")}
+                    <div style="min-width:0">
+                      <strong style="font-size:14px">${escapeHtml(label)}</strong>
+                      <div style="margin-top:2px">${renderEquipmentPill(homeEq)}</div>
+                    </div>
+                  </div>
                   <span class="tag tag-neutral">${item.target}${item.mode === "seconds" ? " s" : " reps"}</span>
                 </div>
                 <div class="rounds-grid">
@@ -622,9 +644,12 @@ export function renderWeekView(ctx) {
                   .map(
                     (ex) => `
                   <div class="exercise-preview-row">
-                    <div>
-                      <div class="exercise-preview-name">${escapeHtml(ex.name)}</div>
-                      <div class="muted">${ex.sets} × ${ex.repMin}–${ex.repMax} · ${ex.effort === "rir1" ? "1 RIR" : "Fallo"} · ${formatClock(ex.restSec)}</div>
+                    <div class="ex-title-with-art">
+                      ${renderExerciseArt(ex.id, ex.equipment, "sm")}
+                      <div style="min-width:0">
+                        <div class="exercise-preview-name">${escapeHtml(ex.name)}</div>
+                        <div class="ex-meta-line">${renderEquipmentPill(ex.equipment)} <span class="muted">${ex.sets} × ${ex.repMin}–${ex.repMax} · ${ex.effort === "rir1" ? "1 RIR" : "Fallo"} · ${formatClock(ex.restSec)}</span></div>
+                      </div>
                     </div>
                     <div class="exercise-preview-target num">${escapeHtml(formatWeight(ex.currentWeight, ex.unit, { isAssisted: ex.isAssisted, perHand: ex.perHand }))}</div>
                   </div>
@@ -780,9 +805,12 @@ export function renderProgressView(ctx) {
             const activeMachine = ex.machineProfiles.find((m) => m.id === ex.machineProfileId);
             return `
               <button class="strength-list-item" data-action="open-exercise-edit" data-ex="${ex.id}">
-                <div style="min-width:0">
-                  <div class="exercise-preview-name">${escapeHtml(ex.name)}</div>
-                  <div class="muted">${escapeHtml(getSessionShortTitle(ex.sessionId))} · ${escapeHtml(activeMachine?.label ?? ex.unit)}</div>
+                <div class="ex-title-with-art">
+                  ${renderExerciseArt(ex.id, ex.equipment, "sm")}
+                  <div style="min-width:0">
+                    <div class="exercise-preview-name">${escapeHtml(ex.name)}</div>
+                    <div class="ex-meta-line">${renderEquipmentPill(ex.equipment)} <span class="muted">${escapeHtml(getSessionShortTitle(ex.sessionId))}</span></div>
+                  </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
                   ${renderSparkline(weights, "var(--accent-primary-bright)", Boolean(ex.isAssisted))}

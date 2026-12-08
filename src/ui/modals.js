@@ -1,6 +1,7 @@
 import { getExerciseHistory } from "../logic/progression.js";
 import { getSessionTitle } from "../logic/schedule.js";
 import { escapeHtml } from "../utils/format.js";
+import { renderEquipmentPill, renderExerciseArt } from "./exerciseArt.js";
 import { icon } from "./icons.js";
 
 export function renderModal(modal, state, photos, canInstallPwa, confirmKey = "") {
@@ -51,7 +52,14 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
     title = ex.name;
     const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.guide.youtubeQuery)}`;
     body = `
-      <span class="tag tag-neutral" style="align-self:flex-start">${escapeHtml(ex.muscleGroup)}</span>
+      <div class="guide-hero">
+        ${renderExerciseArt(ex.id, ex.equipment, "lg")}
+        <div class="guide-hero-meta">
+          ${renderEquipmentPill(ex.equipment, true)}
+          <span class="tag tag-neutral">${escapeHtml(ex.muscleGroup)}</span>
+          <span class="muted">${ex.sets} × ${ex.repMin}–${ex.repMax} reps · descanso ${Math.floor(ex.restSec / 60)}:${String(ex.restSec % 60).padStart(2, "0")}</span>
+        </div>
+      </div>
       <div class="card card-compact">
         <div class="warmup-title">Por qué está en tu plan</div>
         <div class="secondary">${escapeHtml(ex.guide.why)}</div>
@@ -453,7 +461,7 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
       </div>
 
       <div class="card card-compact" style="display:flex;flex-direction:column;gap:8px">
-        <div class="warmup-title">Versión y datos (v2.3.0)</div>
+        <div class="warmup-title">Versión y datos (v2.4.0)</div>
         <button class="btn btn-primary btn-sm btn-block" data-action="check-update">
           ${icon("refresh", 16)} Buscar actualización de la app
         </button>

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v2.3.0";
+const CACHE_VERSION = "v2.4.0";
 const CACHE_PREFIX = "hybrid-coach-";
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-${CACHE_VERSION}`;
@@ -21,6 +21,7 @@ const PRECACHE_URLS = [
   "./src/logic/schedule.js",
   "./src/storage/db.js",
   "./src/ui/charts.js",
+  "./src/ui/exerciseArt.js",
   "./src/ui/icons.js",
   "./src/ui/modals.js",
   "./src/ui/views.js",
