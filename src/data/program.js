@@ -70,7 +70,7 @@ export const CARDIO_BLOCKS = [
 export const DEFAULT_EXERCISES = [
     {
       id: "incline_barbell_press",
-      name: "Press inclinado con barra",
+      name: "Incline Barbell Bench Press",
       sessionId: "upper_a",
       muscleGroup: "Pecho superior",
       isCompound: true,
@@ -127,7 +127,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "machine_row_neutral",
-      name: "Remo en máquina agarre neutro",
+      name: "Seated Machine Row (Neutral Grip)",
       sessionId: "upper_a",
       muscleGroup: "Espalda media / Dorsal",
       isCompound: true,
@@ -183,7 +183,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "flat_db_press",
-      name: "Press plano con mancuernas",
+      name: "Flat Dumbbell Bench Press",
       sessionId: "upper_a",
       muscleGroup: "Pecho medio",
       isCompound: true,
@@ -240,7 +240,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "lat_pulldown_wide",
-      name: "Jalón al pecho agarre ancho",
+      name: "Wide-Grip Lat Pulldown",
       sessionId: "upper_a",
       muscleGroup: "Dorsal ancho",
       isCompound: true,
@@ -296,7 +296,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "cable_lateral_raise",
-      name: "Elevación lateral en polea a una mano",
+      name: "Single-Arm Cable Lateral Raise",
       sessionId: "upper_a",
       muscleGroup: "Deltoides lateral",
       isCompound: false,
@@ -358,7 +358,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "bayesian_cable_curl",
-      name: "Curl bayesiano en polea",
+      name: "Bayesian Cable Curl",
       sessionId: "upper_a",
       muscleGroup: "Bíceps (cabeza larga)",
       isCompound: false,
@@ -414,7 +414,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "overhead_triceps_ext_a",
-      name: "Extensión de tríceps sobre la cabeza en polea",
+      name: "Overhead Cable Triceps Extension",
       sessionId: "upper_a",
       muscleGroup: "Tríceps (cabeza larga)",
       isCompound: false,
@@ -478,7 +478,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "assisted_pullup",
-      name: "Dominada asistida",
+      name: "Assisted Pull-Up",
       sessionId: "upper_b",
       muscleGroup: "Dorsal / Espalda alta",
       isCompound: true,
@@ -537,7 +537,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "machine_chest_press",
-      name: "Press de pecho en máquina",
+      name: "Machine Chest Press",
       sessionId: "upper_b",
       muscleGroup: "Pecho",
       isCompound: true,
@@ -595,7 +595,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "seated_db_shoulder_press",
-      name: "Press de hombro con mancuernas sentado",
+      name: "Seated Dumbbell Shoulder Press",
       sessionId: "upper_b",
       muscleGroup: "Deltoides anterior / medio",
       isCompound: true,
@@ -652,7 +652,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "seated_db_lateral_raise",
-      name: "Elevación lateral con mancuernas sentado",
+      name: "Seated Dumbbell Lateral Raise",
       sessionId: "upper_b",
       muscleGroup: "Deltoides lateral",
       isCompound: false,
@@ -702,7 +702,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "reverse_pec_deck",
-      name: "Pec deck invertido",
+      name: "Reverse Pec Deck Fly",
       sessionId: "upper_b",
       muscleGroup: "Deltoides posterior",
       isCompound: false,
@@ -758,7 +758,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "hammer_curl",
-      name: "Curl martillo",
+      name: "Dumbbell Hammer Curl",
       sessionId: "upper_b",
       muscleGroup: "Braquial / Antebrazo / Bíceps",
       isCompound: false,
@@ -810,7 +810,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "triceps_pushdown_b",
-      name: "Extensión de tríceps en polea hacia abajo (pushdown)",
+      name: "Cable Triceps Pushdown",
       sessionId: "upper_b",
       muscleGroup: "Tríceps (cabezas lateral y medial)",
       isCompound: false,
@@ -868,7 +868,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "cable_shrugs",
-      name: "Encogimientos en polea",
+      name: "Cable Shrugs",
       sessionId: "upper_b",
       muscleGroup: "Trapecio superior",
       isCompound: false,
@@ -914,7 +914,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "free_barbell_squat",
-      name: "Sentadilla libre con barra",
+      name: "Barbell Back Squat",
       sessionId: "lower",
       muscleGroup: "Cuádriceps / Glúteo / Core",
       isCompound: true,
@@ -972,7 +972,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "romanian_deadlift",
-      name: "Peso muerto rumano con barra",
+      name: "Barbell Romanian Deadlift (RDL)",
       sessionId: "lower",
       muscleGroup: "Isquiosurales / Glúteo",
       isCompound: true,
@@ -1021,7 +1021,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "bulgarian_split_squat",
-      name: "Sentadilla búlgara con mancuernas",
+      name: "Dumbbell Bulgarian Split Squat",
       sessionId: "lower",
       muscleGroup: "Cuádriceps / Glúteo unilateral",
       isCompound: true,
@@ -1073,7 +1073,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "seated_leg_curl",
-      name: "Curl femoral sentado",
+      name: "Seated Leg Curl",
       sessionId: "lower",
       muscleGroup: "Isquiosurales",
       isCompound: false,
@@ -1121,7 +1121,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "leg_extension",
-      name: "Extensión de pierna",
+      name: "Leg Extension",
       sessionId: "lower",
       muscleGroup: "Cuádriceps (recto femoral)",
       isCompound: false,
@@ -1171,7 +1171,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "seated_calf_raise",
-      name: "Pantorrilla sentado",
+      name: "Seated Calf Raise",
       sessionId: "lower",
       muscleGroup: "Sóleo / Pantorrilla",
       isCompound: false,
@@ -1218,7 +1218,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "hanging_knee_raise",
-      name: "Elevación de rodillas colgado (o silla romana)",
+      name: "Hanging Knee Raise",
       sessionId: "lower",
       muscleGroup: "Core / Abdominales",
       isCompound: false,
@@ -1267,7 +1267,7 @@ export const DEFAULT_EXERCISES = [
     },
     {
       id: "wall_tibialis_raise",
-      name: "Tibial en pared",
+      name: "Wall Tibialis Raise",
       sessionId: "lower",
       muscleGroup: "Tibial anterior (anti-periostitis)",
       isCompound: false,
@@ -1315,7 +1315,7 @@ export const DEFAULT_EXERCISES = [
 export const DEFAULT_HOME_CIRCUIT = [
     {
       id: "hc_pullups",
-      name: "Dominadas técnicas submáximas (o negativas 3 s)",
+      name: "Technical Pull-Ups (or 3s Negatives)",
       mode: "reps",
       target: 3,
       level: 1,
@@ -1326,7 +1326,7 @@ export const DEFAULT_HOME_CIRCUIT = [
     },
     {
       id: "hc_pushups",
-      name: "Flexiones técnicas (2–3 RIR)",
+      name: "Technical Push-Ups (2–3 RIR)",
       mode: "reps",
       target: 10,
       level: 1,
@@ -1336,7 +1336,7 @@ export const DEFAULT_HOME_CIRCUIT = [
     },
     {
       id: "hc_row",
-      name: "Remo con mancuerna 10 kg (c/lado, controlado)",
+      name: "Single-Arm Dumbbell Row (10 kg)",
       mode: "reps",
       target: 12,
       level: 1,
@@ -1347,7 +1347,7 @@ export const DEFAULT_HOME_CIRCUIT = [
     },
     {
       id: "hc_lunge",
-      name: "Puente de glúteo con mancuerna 10 kg",
+      name: "Dumbbell Glute Bridge (10 kg)",
       mode: "reps",
       target: 15,
       level: 1,
@@ -1357,7 +1357,7 @@ export const DEFAULT_HOME_CIRCUIT = [
     },
     {
       id: "hc_plank",
-      name: "Plancha abdominal",
+      name: "Forearm Plank",
       mode: "seconds",
       target: 45,
       level: 1,
@@ -1367,7 +1367,7 @@ export const DEFAULT_HOME_CIRCUIT = [
     },
     {
       id: "hc_jumps",
-      name: "Swings con mancuerna 10 kg (o mountain climbers)",
+      name: "Dumbbell Swings / Mountain Climbers",
       mode: "seconds",
       target: 45,
       level: 1,

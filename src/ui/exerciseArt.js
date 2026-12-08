@@ -246,10 +246,34 @@ const FALLBACK_BY_EQUIPMENT = {
   bodyweight: ART_SVGS.hc_pushups,
 };
 
+const IMAGE_EXERCISES = new Set([
+  "assisted_pullup",
+  "machine_chest_press",
+  "seated_db_shoulder_press",
+  "seated_db_lateral_raise",
+  "reverse_pec_deck",
+  "hammer_curl",
+  "triceps_pushdown_b",
+  "cable_shrugs",
+  "hanging_knee_raise",
+  "seated_calf_raise",
+]);
+
 export function renderExerciseArt(exerciseId, equipment = "bodyweight", size = "sm") {
   const meta = getEquipmentMeta(equipment);
+  const hasImg = IMAGE_EXERCISES.has(exerciseId);
+  const cls = `ex-art-box ${size === "lg" ? "ex-art-lg" : "ex-art-sm"}${hasImg ? " has-img" : ""}`;
+
+  if (hasImg) {
+    return `
+      <div class="${cls}" style="--eq-color:${meta.color};--eq-bg:${meta.bg};--eq-border:${meta.border}" aria-hidden="true">
+        <img class="ex-art-img" src="./img/exercises/${exerciseId}.jpg" alt="" loading="lazy" decoding="async" />
+        <span class="ex-art-corner-dot" title="${meta.fullLabel}"></span>
+      </div>
+    `;
+  }
+
   const inner = ART_SVGS[exerciseId] ?? FALLBACK_BY_EQUIPMENT[equipment] ?? ART_SVGS.hc_pushups;
-  const cls = size === "lg" ? "ex-art-box ex-art-lg" : "ex-art-box ex-art-sm";
   return `
     <div class="${cls}" style="--eq-color:${meta.color};--eq-bg:${meta.bg};--eq-border:${meta.border}" aria-hidden="true">
       <svg viewBox="0 0 64 64" class="ex-art-svg" fill="none" stroke-linecap="round" stroke-linejoin="round">

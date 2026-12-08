@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v2.4.0";
+const CACHE_VERSION = "v2.5.0";
 const CACHE_PREFIX = "hybrid-coach-";
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-${CACHE_VERSION}`;
@@ -11,6 +11,16 @@ const PRECACHE_URLS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon.svg",
+  "./img/exercises/assisted_pullup.jpg",
+  "./img/exercises/cable_shrugs.jpg",
+  "./img/exercises/hammer_curl.jpg",
+  "./img/exercises/hanging_knee_raise.jpg",
+  "./img/exercises/machine_chest_press.jpg",
+  "./img/exercises/reverse_pec_deck.jpg",
+  "./img/exercises/seated_calf_raise.jpg",
+  "./img/exercises/seated_db_lateral_raise.jpg",
+  "./img/exercises/seated_db_shoulder_press.jpg",
+  "./img/exercises/triceps_pushdown_b.jpg",
   "./src/main.js",
   "./src/data/program.js",
   "./src/data/seed.js",
@@ -70,7 +80,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.match(/\.(js|css|png|svg|woff2|json)$/)) {
+  if (url.pathname.match(/\.(js|css|png|jpg|jpeg|webp|svg|woff2|json)$/)) {
     event.respondWith(cacheFirst(request));
   }
 });

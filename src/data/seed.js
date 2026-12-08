@@ -2,7 +2,7 @@ import { DEFAULT_EXERCISES, DEFAULT_HOME_CIRCUIT } from "./program.js";
 
 export function createSeedState() {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     profile: {
       name: "Sergio Gómez",
       heightCm: 180,
@@ -57,7 +57,7 @@ export function createSeedState() {
         exercises: [
           {
             exerciseId: "assisted_pullup",
-            exerciseName: "Dominada asistida",
+            exerciseName: "Assisted Pull-Up",
             unit: "lb",
             machineProfileId: "sf_assisted_lb",
             sets: [
@@ -81,7 +81,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "machine_chest_press",
-            exerciseName: "Press de pecho en máquina",
+            exerciseName: "Machine Chest Press",
             unit: "lb",
             machineProfileId: "sf_chest_lb",
             sets: [
@@ -105,7 +105,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "seated_db_shoulder_press",
-            exerciseName: "Press de hombro con mancuernas sentado",
+            exerciseName: "Seated Dumbbell Shoulder Press",
             unit: "kg",
             machineProfileId: "sf_db",
             sets: [
@@ -121,7 +121,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "seated_db_lateral_raise",
-            exerciseName: "Elevación lateral con mancuernas sentado",
+            exerciseName: "Seated Dumbbell Lateral Raise",
             unit: "kg",
             machineProfileId: "sf_db_small",
             sets: [
@@ -137,7 +137,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "reverse_pec_deck",
-            exerciseName: "Pec deck invertido",
+            exerciseName: "Reverse Pec Deck Fly",
             unit: "lb",
             machineProfileId: "sf_pecdeck_lb",
             sets: [
@@ -153,7 +153,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "hammer_curl",
-            exerciseName: "Curl martillo",
+            exerciseName: "Dumbbell Hammer Curl",
             unit: "kg",
             machineProfileId: "sf_db",
             sets: [
@@ -169,7 +169,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "cable_shrugs",
-            exerciseName: "Encogimientos en polea",
+            exerciseName: "Cable Shrugs",
             unit: "lb",
             machineProfileId: "sf_shrug_lb",
             sets: [
@@ -199,7 +199,7 @@ export function createSeedState() {
         exercises: [
           {
             exerciseId: "incline_barbell_press",
-            exerciseName: "Press inclinado con barra",
+            exerciseName: "Incline Barbell Bench Press",
             unit: "kg",
             machineProfileId: "sf_barbell",
             sets: [
@@ -223,7 +223,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "machine_row_neutral",
-            exerciseName: "Remo en máquina agarre neutro",
+            exerciseName: "Seated Machine Row (Neutral Grip)",
             unit: "lb",
             machineProfileId: "sf_row_lb",
             sets: [
@@ -247,7 +247,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "flat_db_press",
-            exerciseName: "Press plano con mancuernas",
+            exerciseName: "Flat Dumbbell Bench Press",
             unit: "kg",
             machineProfileId: "sf_db",
             sets: [
@@ -263,7 +263,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "lat_pulldown_wide",
-            exerciseName: "Jalón al pecho agarre ancho",
+            exerciseName: "Wide-Grip Lat Pulldown",
             unit: "lb",
             machineProfileId: "sf_pulldown_lb",
             sets: [
@@ -279,7 +279,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "cable_lateral_raise",
-            exerciseName: "Elevación lateral en polea a una mano",
+            exerciseName: "Single-Arm Cable Lateral Raise",
             unit: "kg",
             machineProfileId: "sf_cable_new_23nov",
             sets: [
@@ -295,7 +295,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "bayesian_cable_curl",
-            exerciseName: "Curl bayesiano en polea",
+            exerciseName: "Bayesian Cable Curl",
             unit: "kg",
             machineProfileId: "sf_cable_kg",
             sets: [
@@ -311,7 +311,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "overhead_triceps_ext_a",
-            exerciseName: "Extensión de tríceps sobre la cabeza en polea",
+            exerciseName: "Overhead Cable Triceps Extension",
             unit: "kg",
             machineProfileId: "sf_tri_new_23nov",
             sets: [
@@ -344,7 +344,7 @@ export function createSeedState() {
         exercises: [
           {
             exerciseId: "free_barbell_squat",
-            exerciseName: "Sentadilla libre con barra",
+            exerciseName: "Barbell Back Squat",
             unit: "kg",
             machineProfileId: "sf_rack_barbell",
             sets: [
@@ -368,7 +368,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "romanian_deadlift",
-            exerciseName: "Peso muerto rumano con barra",
+            exerciseName: "Barbell Romanian Deadlift (RDL)",
             unit: "kg",
             machineProfileId: "sf_barbell",
             sets: [
@@ -392,7 +392,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "bulgarian_split_squat",
-            exerciseName: "Sentadilla búlgara con mancuernas",
+            exerciseName: "Dumbbell Bulgarian Split Squat",
             unit: "kg",
             machineProfileId: "sf_db",
             sets: [
@@ -408,7 +408,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "seated_leg_curl",
-            exerciseName: "Curl femoral sentado",
+            exerciseName: "Seated Leg Curl",
             unit: "lb",
             machineProfileId: "sf_legcurl_lb",
             sets: [
@@ -424,7 +424,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "leg_extension",
-            exerciseName: "Extensión de pierna",
+            exerciseName: "Leg Extension",
             unit: "lb",
             machineProfileId: "sf_legext_lb",
             sets: [
@@ -440,7 +440,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "seated_calf_raise",
-            exerciseName: "Pantorrilla sentado",
+            exerciseName: "Seated Calf Raise",
             unit: "kg",
             machineProfileId: "sf_calf_kg",
             sets: [
@@ -456,7 +456,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "hanging_knee_raise",
-            exerciseName: "Elevación de rodillas colgado (o silla romana)",
+            exerciseName: "Hanging Knee Raise",
             unit: "bw",
             machineProfileId: "sf_roman_chair",
             sets: [
@@ -472,7 +472,7 @@ export function createSeedState() {
           },
           {
             exerciseId: "wall_tibialis_raise",
-            exerciseName: "Tibial en pared",
+            exerciseName: "Wall Tibialis Raise",
             unit: "bw",
             machineProfileId: "wall_bw",
             sets: [

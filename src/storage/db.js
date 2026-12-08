@@ -76,6 +76,32 @@ export function migrateState(state) {
     migrated = true;
   }
 
+  if (Number(state.schemaVersion ?? 1) < 4) {
+    // Update default exercise & home circuit names to English (preserving custom swaps & all history)
+    const defaultExMap = new Map(DEFAULT_EXERCISES.map((e) => [e.id, e.name]));
+    for (const ex of state.exercises) {
+      const enName = defaultExMap.get(ex.id);
+      if (enName && !String(ex.machineProfileId ?? "").startsWith("swap_")) {
+        ex.name = enName;
+      }
+    }
+    const defaultHomeMap = new Map(DEFAULT_HOME_CIRCUIT.map((h) => [h.id, h.name]));
+    for (const item of state.homeCircuit) {
+      const enName = defaultHomeMap.get(item.id);
+      if (enName) item.name = enName;
+    }
+    for (const sess of state.strengthSessions) {
+      for (const logged of sess.exercises ?? []) {
+        const enName = defaultExMap.get(logged.exerciseId);
+        if (enName && !logged.swappedName) {
+          logged.exerciseName = enName;
+        }
+      }
+    }
+    state.schemaVersion = 4;
+    migrated = true;
+  }
+
   return { state, migrated };
 }
 

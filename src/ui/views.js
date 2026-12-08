@@ -514,7 +514,7 @@ function renderHomeCircuitView(ctx, isTestWeek, doneToday) {
             ];
             const label =
               item.id === "hc_pullups" && bestPullups >= 5
-                ? "Dominadas estrictas (≥5)"
+                ? "Strict Pull-Ups (≥5)"
                 : item.name;
             const homeEq =
               item.id === "hc_row" || item.id === "hc_lunge" || item.id === "hc_jumps"
