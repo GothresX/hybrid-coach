@@ -247,6 +247,15 @@ const FALLBACK_BY_EQUIPMENT = {
 };
 
 const IMAGE_EXERCISES = new Set([
+  // Upper A
+  "incline_barbell_press",
+  "machine_row_neutral",
+  "flat_db_press",
+  "lat_pulldown_wide",
+  "cable_lateral_raise",
+  "bayesian_cable_curl",
+  "overhead_triceps_ext_a",
+  // Upper B
   "assisted_pullup",
   "machine_chest_press",
   "seated_db_shoulder_press",
@@ -255,8 +264,22 @@ const IMAGE_EXERCISES = new Set([
   "hammer_curl",
   "triceps_pushdown_b",
   "cable_shrugs",
-  "hanging_knee_raise",
+  // Lower
+  "free_barbell_squat",
+  "romanian_deadlift",
+  "bulgarian_split_squat",
+  "seated_leg_curl",
+  "leg_extension",
   "seated_calf_raise",
+  "hanging_knee_raise",
+  "wall_tibialis_raise",
+  // Home circuit
+  "hc_pullups",
+  "hc_pushups",
+  "hc_row",
+  "hc_lunge",
+  "hc_plank",
+  "hc_jumps",
 ]);
 
 const SHORT_LABELS = {
