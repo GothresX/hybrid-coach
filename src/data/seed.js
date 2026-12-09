@@ -9,8 +9,6 @@ export function createSeedState() {
       gymName: "Smart Fit — C.C. San Martín, Bogotá",
       goalFlatBenchKg: 100,
       goalPullups: 8,
-      weeklyLossMinKg: 0.3,
-      weeklyLossMaxKg: 0.5,
       baselinePullups: 3,
     },
     settings: {
@@ -30,7 +28,6 @@ export function createSeedState() {
       vibrateEnabled: true,
       wakeLockEnabled: true,
       showFarmersWalk: true,
-      showCheckIns: true,
       barWeightKg: 20,
       availablePlatesKg: [20, 10, 5, 2.5],
       coachVerbosity: "short",
@@ -528,21 +525,8 @@ export function createSeedState() {
           "Quedó sin terminar antes de la boda (28 nov). Reanudar o repetir en fresco.",
       },
     ],
-    bodyCheckIns: [
-      { id: "seed_bw_1117", date: "2026-11-17", weightKg: 97 },
-      { id: "seed_bw_1123", date: "2026-11-23", weightKg: 97.7, waistCm: 101 },
-    ],
-    tapeMeasurements: [
-      {
-        id: "seed_tape_1125",
-        date: "2026-11-25",
-        chestCm: 110,
-        armCm: 36,
-        thighCm: 62,
-        hipCm: 105,
-        neckCm: 43,
-      },
-    ],
+    bodyCheckIns: [],
+    tapeMeasurements: [],
     farmersWalks: [],
     notebook: [
       {

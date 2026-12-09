@@ -165,48 +165,7 @@ export function detectAlerts(state, today) {
     });
   }
 
-  // 6. Body weight rate checks
-  const sortedCheckIns = [...state.bodyCheckIns].sort((a, b) => a.date.localeCompare(b.date));
-  if (sortedCheckIns.length >= 2) {
-    const latest = sortedCheckIns[sortedCheckIns.length - 1];
-    const prev = sortedCheckIns[sortedCheckIns.length - 2];
-    const days = Math.max(1, diffDays(prev.date, latest.date));
-    const weeklyDelta = ((latest.weightKg - prev.weightKg) / days) * 7;
-    if (weeklyDelta < -1 && !isDismissed("fast_loss")) {
-      alerts.push({
-        id: "fast_loss",
-        severity: "warn",
-        title: `Bajada rápida de peso (${weeklyDelta.toFixed(1)} kg/sem)`,
-        body: "Estás bajando más de 1 kg por semana. Para proteger tu fuerza hacia los 100 kg en banca, sube un poco la proteína y carbohidratos alrededor del entreno.",
-        actionLabel: "Entendido",
-        actionType: "nutrition",
-      });
-    }
-  }
-
-  if (sortedCheckIns.length >= 3 && !isDismissed("weight_waist_up")) {
-    const last3 = sortedCheckIns.slice(-3);
-    const weightUp =
-      last3[2].weightKg > last3[1].weightKg && last3[1].weightKg > last3[0].weightKg;
-    const waistUp =
-      last3[0].waistCm !== undefined &&
-      last3[1].waistCm !== undefined &&
-      last3[2].waistCm !== undefined &&
-      last3[2].waistCm > last3[1].waistCm &&
-      last3[1].waistCm > last3[0].waistCm;
-    if (weightUp && waistUp) {
-      alerts.push({
-        id: "weight_waist_up",
-        severity: "warn",
-        title: "Peso y cintura subiendo 3 registros seguidos",
-        body: "Revisa calorías líquidas, snacks entre comidas y porciones para volver a la meta de −0,3 a −0,5 kg/sem.",
-        actionLabel: "Anotar en libreta",
-        actionType: "nutrition",
-      });
-    }
-  }
-
-  // 7. In-progress monthly test reminder
+  // 6. In-progress monthly test reminder
   const openTest = state.monthlyTests.find((t) => t.status === "in_progress");
   if (openTest && !isDismissed("resume_monthly_test")) {
     alerts.push({
@@ -297,7 +256,6 @@ export function generateWeeklyReview(state, today) {
 
   const daysGap = daysSinceAnyStrength(state, today);
   const benchEst = estimateFlatBench1RM(state);
-  const latestBody = [...state.bodyCheckIns].sort((a, b) => b.date.localeCompare(a.date))[0];
   const weekNum = getPlanWeek(state, today);
 
   const highlights = [
@@ -305,18 +263,13 @@ export function generateWeeklyReview(state, today) {
     `Cardio: Bloque ${state.cardioBlock} (${state.cardioGoodRunsInBlock}/4 salidas buenas para subir).`,
     `Meta 100 kg banca plana: estimado actual ~${benchEst.estimatedKg} kg (${benchEst.progressPct} %).`,
   ];
-  if (latestBody) {
-    highlights.push(
-      `Último peso: ${latestBody.weightKg} kg${latestBody.waistCm ? ` · Cintura ${latestBody.waistCm} cm` : ""} (${latestBody.date}).`,
-    );
-  }
 
   const summary =
     daysGap !== null && daysGap >= 10
       ? `Llevas ${daysGap} días sin fuerza (última sesión antes de tu pausa). Esta semana la prioridad es reactivar los 3 días de fuerza con vuelta suave (−10 %) y retomar el ritmo de 2 salidas de cardio en Bloque ${state.cardioBlock}.`
       : recentStrength.length >= 3
         ? "Excelente constancia: completaste tus sesiones clave de fuerza y mantienes progresión limpia. Revisa las propuestas puntuales abajo y aprueba solo las que te hagan sentido."
-        : "Semana en transición. Enfócate en cerrar tus 3 sesiones de fuerza con técnica limpia y completar el check-in de lunes para calibrar el déficit.";
+        : "Semana en transición. Enfócate en cerrar tus 3 sesiones de fuerza con técnica limpia y mantener tus salidas de cardio.";
 
   return {
     id: `rev_${Date.now()}`,

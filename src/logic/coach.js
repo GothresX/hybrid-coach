@@ -21,18 +21,6 @@ export function buildAiPromptContext(state, today) {
   const streak = computeStreak(state, today);
   const benchEst = estimateFlatBench1RM(state);
 
-  const bodySorted = [...state.bodyCheckIns].sort((a, b) => a.date.localeCompare(b.date));
-  const recentBody = bodySorted.slice(-4);
-  const latestBody = recentBody[recentBody.length - 1];
-  let weeklyRateText = "";
-  if (recentBody.length >= 2) {
-    const prev = recentBody[recentBody.length - 2];
-    const days = Math.max(1, diffDays(prev.date, latestBody.date));
-    const rate = (((latestBody.weightKg - prev.weightKg) / days) * 7).toFixed(2);
-    weeklyRateText = ` | Tendencia: ${Number(rate) > 0 ? "+" : ""}${rate} kg/sem`;
-  }
-
-  const latestTape = [...state.tapeMeasurements].sort((a, b) => b.date.localeCompare(a.date))[0];
   const recentStrength = [...state.strengthSessions]
     .filter((s) => !s.isPractice && diffDays(s.date, today) <= 14)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -59,15 +47,8 @@ export function buildAiPromptContext(state, today) {
     `# Reporte semanal Hybrid Coach — ${state.profile.name} (${today})`,
     `- Semana del plan: S${weekNum} | Racha: ${streak.current} d (mejor ${streak.best} d) | Sesiones totales: ${streak.totalSessions}`,
     `- Gimnasio: ${state.profile.gymName} | Barra: ${state.settings.barWeightKg} kg | Discos: ${state.settings.availablePlatesKg.join(", ")} kg`,
-    `- Cuerpo: ${latestBody ? `${latestBody.weightKg} kg, cintura ${latestBody.waistCm ?? "—"} cm (${latestBody.date})` : "sin registro"}${weeklyRateText} | Meta déficit: −${state.profile.weeklyLossMinKg} a −${state.profile.weeklyLossMaxKg} kg/sem`,
     `- Cardio: Bloque ${state.cardioBlock} (${state.cardioGoodRunsInBlock}/4 salidas buenas) | Dominadas meta: ${state.profile.goalPullups} | Ref. empuje: ~${benchEst.estimatedKg} kg`,
   ];
-
-  if (latestTape) {
-    lines.push(
-      `- Cinta (${latestTape.date}): pecho ${latestTape.chestCm ?? "—"} | brazo ${latestTape.armCm ?? "—"} | muslo ${latestTape.thighCm ?? "—"} | cadera ${latestTape.hipCm ?? "—"} | cuello ${latestTape.neckCm ?? "—"} cm`,
-    );
-  }
 
   lines.push("", "## Fuerza (últimos 14 días / recientes)");
   if (fallbackStrength.length === 0) {
@@ -149,7 +130,7 @@ export function buildAiPromptContext(state, today) {
 
   lines.push(
     "",
-    "Revisa mi semana completa (fuerza, cardio, casa, dolores y peso corporal) y dime qué ajustes concretos hacemos en la app para la próxima semana.",
+    "Revisa mi semana completa (fuerza, cardio, casa, pruebas y dolores) y dime qué ajustes concretos hacemos en la app para la próxima semana.",
   );
 
   return lines.join("\n");

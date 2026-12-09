@@ -822,11 +822,8 @@ function attachEventListeners() {
         const modalType = btn.dataset.modal;
         const allowed = [
           "settings",
-          "body_checkin",
-          "tape_checkin",
           "farmers_walk",
           "monthly_test",
-          "photos",
         ];
         if (allowed.includes(modalType)) {
           activeModal = { type: modalType };
@@ -1395,42 +1392,6 @@ function attachEventListeners() {
         todayViewOverride = session;
         activeTab = "today";
         showToast(fromDate && fromDate < today ? "Comodín aplicado a hoy" : "Sesión lista hoy");
-        break;
-      }
-
-      case "save-body-checkin": {
-        const weight = Number(document.getElementById("ci-weight")?.value);
-        const waistRaw = document.getElementById("ci-waist")?.value;
-        const waist = waistRaw ? Number(waistRaw) : undefined;
-        if (!weight || weight < 40) {
-          showToast("Ingresa un peso válido");
-          break;
-        }
-        state.bodyCheckIns = state.bodyCheckIns.filter((c) => c.date !== today);
-        state.bodyCheckIns.push({ id: `bw_${Date.now()}`, date: today, weightKg: weight, waistCm: waist });
-        persist();
-        activeModal = null;
-        showToast(`Check-in: ${weight} kg${waist ? ` · ${waist} cm` : ""}`);
-        break;
-      }
-
-      case "save-tape": {
-        const readNum = (id) => {
-          const val = document.getElementById(id)?.value;
-          return val ? Number(val) : undefined;
-        };
-        state.tapeMeasurements.push({
-          id: `tape_${Date.now()}`,
-          date: today,
-          chestCm: readNum("tape-chest"),
-          armCm: readNum("tape-arm"),
-          thighCm: readNum("tape-thigh"),
-          hipCm: readNum("tape-hip"),
-          neckCm: readNum("tape-neck"),
-        });
-        persist();
-        activeModal = null;
-        showToast("Medidas guardadas");
         break;
       }
 

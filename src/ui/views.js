@@ -28,7 +28,7 @@ import {
   scaleRestSeconds,
 } from "../logic/schedule.js";
 import { escapeHtml, formatShortDate, renderMarkdownSimple } from "../utils/format.js";
-import { renderActivityHeatmap, renderSparkline, renderWeightChart } from "./charts.js";
+import { renderActivityHeatmap, renderSparkline } from "./charts.js";
 import {
   getEquipmentMeta,
   getShortExerciseLabel,
@@ -414,13 +414,8 @@ export function renderTodayView(ctx) {
     `;
   }
 
-  const latestBody = [...state.bodyCheckIns].sort((a, b) => b.date.localeCompare(a.date))[0];
   const utilityRowHtml = `
     <div class="utility-links-row">
-      <button class="btn btn-ghost btn-sm" data-action="open-modal" data-modal="body_checkin">
-        Peso${latestBody ? ` (${latestBody.weightKg} kg)` : ""}
-      </button>
-      <button class="btn btn-ghost btn-sm" data-action="open-modal" data-modal="tape_checkin">Cinta</button>
       <button class="btn btn-ghost btn-sm" data-action="open-modal" data-modal="monthly_test">Pruebas</button>
       ${state.settings.showFarmersWalk ? `<button class="btn btn-ghost btn-sm" data-action="open-modal" data-modal="farmers_walk">Farmer's Walk</button>` : ""}
     </div>
@@ -745,79 +740,15 @@ export function renderProgressView(ctx) {
   const upcomingTest = nextMonthlyTestWeek(weekNum);
   const benchEst = estimateFlatBench1RM(state);
 
+  const activeSubTab = progressSubTab === "strength" ? "strength" : "overview";
   const subtabsHtml = `
     <div class="pill-tabs" role="tablist">
-      <button class="pill-tab ${progressSubTab === "overview" ? "active" : ""}" data-action="progress-subtab" data-sub="overview">Resumen</button>
-      <button class="pill-tab ${progressSubTab === "body" ? "active" : ""}" data-action="progress-subtab" data-sub="body">Cuerpo</button>
-      <button class="pill-tab ${progressSubTab === "strength" ? "active" : ""}" data-action="progress-subtab" data-sub="strength">Fuerza</button>
+      <button class="pill-tab ${activeSubTab === "overview" ? "active" : ""}" data-action="progress-subtab" data-sub="overview">Resumen</button>
+      <button class="pill-tab ${activeSubTab === "strength" ? "active" : ""}" data-action="progress-subtab" data-sub="strength">Fuerza</button>
     </div>
   `;
 
-  if (progressSubTab === "body") {
-    const latestBody = [...state.bodyCheckIns].sort((a, b) => b.date.localeCompare(a.date))[0];
-    const tapes = [...state.tapeMeasurements].sort((a, b) => b.date.localeCompare(a.date));
-    const latestTape = tapes[0];
-    const prevTape = tapes[1];
-
-    const renderTapeRow = (label, cur, prev, lowerIsBetter = false) => {
-      let badge = "";
-      if (cur !== undefined && prev !== undefined && cur !== prev) {
-        const delta = Math.round((cur - prev) * 10) / 10;
-        const good = lowerIsBetter ? delta < 0 : delta > 0;
-        badge = `<span class="tag ${good ? "tag-green" : "tag-warn"}">${delta > 0 ? "+" : ""}${delta} cm</span>`;
-      }
-      return `
-        <div class="exercise-preview-row">
-          <span class="exercise-preview-name">${label}</span>
-          <div style="display:flex;align-items:center;gap:8px">
-            ${badge}
-            <strong class="num">${cur !== undefined ? `${cur} cm` : "—"}</strong>
-          </div>
-        </div>
-      `;
-    };
-
-    return `
-      ${subtabsHtml}
-      <div class="card" style="display:flex;flex-direction:column;gap:12px">
-        <div class="card-header" style="margin:0">
-          <div>
-            <h3 class="section-title">Peso y cintura</h3>
-            <div class="muted">Meta: −0,3 a −0,5 kg/sem · Último: ${latestBody ? `${latestBody.weightKg} kg / ${latestBody.waistCm ?? "—"} cm` : "—"}</div>
-          </div>
-          <button class="btn btn-primary btn-sm" data-action="open-modal" data-modal="body_checkin">${icon("plus", 15)} Nuevo</button>
-        </div>
-        ${renderWeightChart(state.bodyCheckIns)}
-      </div>
-
-      <div class="card" style="display:flex;flex-direction:column;gap:10px">
-        <div class="card-header" style="margin:0">
-          <div>
-            <h3 class="section-title">Medidas con cinta</h3>
-            <div class="muted">${latestTape ? `Último registro: ${latestTape.date}` : "Sin registros"}</div>
-          </div>
-          <button class="btn btn-secondary btn-sm" data-action="open-modal" data-modal="tape_checkin">${icon("plus", 15)} Medir</button>
-        </div>
-        <div class="exercise-preview-list">
-          ${renderTapeRow("Pecho", latestTape?.chestCm, prevTape?.chestCm, false)}
-          ${renderTapeRow("Brazo", latestTape?.armCm, prevTape?.armCm, false)}
-          ${renderTapeRow("Muslo", latestTape?.thighCm, prevTape?.thighCm, false)}
-          ${renderTapeRow("Cadera", latestTape?.hipCm, prevTape?.hipCm, true)}
-          ${renderTapeRow("Cuello", latestTape?.neckCm, prevTape?.neckCm, false)}
-        </div>
-      </div>
-
-      <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <div>
-          <h3 class="section-title">Fotos de progreso</h3>
-          <div class="muted">${photos.length} fotos offline (frente, perfil, espalda).</div>
-        </div>
-        <button class="btn btn-secondary btn-sm" data-action="open-modal" data-modal="photos">${icon("camera", 16)} Abrir</button>
-      </div>
-    `;
-  }
-
-  if (progressSubTab === "strength") {
+  if (activeSubTab === "strength") {
     const filtered = state.exercises.filter(
       (ex) => strengthFilter === "all" || ex.sessionId === strengthFilter,
     );

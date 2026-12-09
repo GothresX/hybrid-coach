@@ -196,40 +196,6 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
           : '<div class="empty-inline">Sin sesiones registradas en este ejercicio.</div>'
       }
     `;
-  } else if (modal.type === "body_checkin") {
-    const latest = [...state.bodyCheckIns].sort((a, b) => b.date.localeCompare(a.date))[0];
-    title = "Check-in de peso y cintura";
-    body = `
-      <div class="muted">Meta: bajar 0,3–0,5 kg/sem con proteína alta (~170–190 g/día) para proteger tu fuerza. Último: ${latest ? `${latest.weightKg} kg / ${latest.waistCm ?? "—"} cm (${latest.date})` : "sin datos"}.</div>
-      <div class="form-grid-2">
-        <div class="field">
-          <label for="ci-weight">Peso en ayunas (kg)</label>
-          <input id="ci-weight" class="input" type="number" step="0.1" value="${latest?.weightKg ?? 97.5}" />
-        </div>
-        <div class="field">
-          <label for="ci-waist">Cintura ombligo (cm)</label>
-          <input id="ci-waist" class="input" type="number" step="0.5" value="${latest?.waistCm ?? 101}" />
-        </div>
-      </div>
-      <button class="btn btn-primary btn-block" data-action="save-body-checkin">
-        ${icon("check", 18)} Guardar check-in
-      </button>
-    `;
-  } else if (modal.type === "tape_checkin") {
-    const latest = [...state.tapeMeasurements].sort((a, b) => b.date.localeCompare(a.date))[0];
-    title = "Medidas con cinta (cm)";
-    body = `
-      <div class="form-grid-2">
-        <div class="field"><label for="tape-chest">Pecho</label><input id="tape-chest" class="input" type="number" step="0.5" value="${latest?.chestCm ?? 110}" /></div>
-        <div class="field"><label for="tape-arm">Brazo</label><input id="tape-arm" class="input" type="number" step="0.5" value="${latest?.armCm ?? 36}" /></div>
-        <div class="field"><label for="tape-thigh">Muslo</label><input id="tape-thigh" class="input" type="number" step="0.5" value="${latest?.thighCm ?? 62}" /></div>
-        <div class="field"><label for="tape-hip">Cadera</label><input id="tape-hip" class="input" type="number" step="0.5" value="${latest?.hipCm ?? 105}" /></div>
-        <div class="field"><label for="tape-neck">Cuello</label><input id="tape-neck" class="input" type="number" step="0.5" value="${latest?.neckCm ?? 43}" /></div>
-      </div>
-      <button class="btn btn-primary btn-block" data-action="save-tape">
-        ${icon("check", 18)} Guardar medidas
-      </button>
-    `;
   } else if (modal.type === "farmers_walk") {
     title = "Farmer's Walk";
     body = `
@@ -273,54 +239,6 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
         <button class="btn btn-secondary btn-grow" data-action="save-monthly-test" data-status="in_progress">Guardar parcial</button>
         <button class="btn btn-primary btn-grow" data-action="save-monthly-test" data-status="completed">${icon("check", 18)} Completar</button>
       </div>
-    `;
-  } else if (modal.type === "photos") {
-    title = "Fotos de progreso (offline)";
-    const renderAngle = (viewKey, label) => {
-      const list = photos.filter((p) => p.view === viewKey);
-      if (list.length === 0) return `<div class="muted">${label}: sin fotos guardadas.</div>`;
-      const first = list[0];
-      const latest = list[list.length - 1];
-      return `
-        <div>
-          <div class="warmup-title">${label} (${list.length})</div>
-          <div class="photo-grid">
-            <div class="photo-card">
-              <img src="${first.dataUrl}" alt="${label} primera (${first.date})" />
-              <div class="photo-meta"><span>1ª · ${first.date}</span><button class="btn-ghost" data-action="delete-photo" data-id="${first.id}" aria-label="Borrar foto">${icon("trash", 14)}</button></div>
-            </div>
-            ${
-              list.length > 1
-                ? `<div class="photo-card">
-                    <img src="${latest.dataUrl}" alt="${label} última (${latest.date})" />
-                    <div class="photo-meta"><span>Últ. · ${latest.date}</span><button class="btn-ghost" data-action="delete-photo" data-id="${latest.id}" aria-label="Borrar foto">${icon("trash", 14)}</button></div>
-                  </div>`
-                : '<div class="photo-card empty-inline" style="display:grid;place-items:center">Sube otra luego para comparar</div>'
-            }
-          </div>
-        </div>
-      `;
-    };
-    body = `
-      <div class="muted">Se comprimen (~120 KB) y viven solo en tu teléfono (IndexedDB).</div>
-      <div class="form-grid-2">
-        <div class="field">
-          <label for="photo-view">Ángulo</label>
-          <select id="photo-view" class="select">
-            <option value="front">Frente</option>
-            <option value="side">Perfil</option>
-            <option value="back">Espalda</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="photo-file">Tomar o elegir foto</label>
-          <input id="photo-file" class="input" type="file" accept="image/*" style="padding:7px" />
-        </div>
-      </div>
-      <div class="divider"></div>
-      ${renderAngle("front", "Frente")}
-      ${renderAngle("side", "Perfil")}
-      ${renderAngle("back", "Espalda")}
     `;
   } else if (modal.type === "share_prompt") {
     title = "Resumen listo para copiar";
