@@ -406,7 +406,7 @@ export function renderTodayView(ctx) {
           <p class="muted" style="margin:4px 0 0">Hoy recuperas sistema nervioso y articulaciones. Contabilizar el descanso protege tu racha.</p>
         </div>
         <div class="exercise-preview-list">
-          <div class="exercise-preview-row"><span>Caminata ligera (pasos diarios)</span><span class="tag tag-neutral">15–20k</span></div>
+          <div class="exercise-preview-row"><span>Caminata ligera (pasos diarios)</span><span class="tag tag-neutral">10–12k</span></div>
           <div class="exercise-preview-row"><span>Movilidad + sueño</span><span class="tag tag-neutral">7–8 h</span></div>
         </div>
         ${doneToday ? '<div class="tag tag-green" style="justify-content:center;padding:10px">Descanso registrado</div>' : `<button class="btn btn-primary btn-block" data-action="check-rest-day">${icon("check", 18)} Marcar descanso cumplido</button>`}
@@ -733,7 +733,7 @@ export function renderWeekView(ctx) {
 }
 
 export function renderProgressView(ctx) {
-  const { state, photos, today, progressSubTab, strengthFilter } = ctx;
+  const { state, today, progressSubTab, strengthFilter } = ctx;
   const streak = computeStreak(state, today);
   const weekNum = getPlanWeek(state, today);
   const upcomingDeload = nextDeloadWeek(weekNum);

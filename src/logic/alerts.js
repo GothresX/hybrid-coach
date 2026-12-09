@@ -1,3 +1,4 @@
+import { readMacroCoreSummary } from "./macroSync.js";
 import {
   calculatePrescription,
   estimateFlatBench1RM,
@@ -165,7 +166,20 @@ export function detectAlerts(state, today) {
     });
   }
 
-  // 6. In-progress monthly test reminder
+  // 6. Passive sync check with MacroCore (protects strength if deficit is too aggressive)
+  const macro = readMacroCoreSummary(today);
+  if (macro && macro.weeklyDeltaKg !== null && macro.weeklyDeltaKg < -0.95 && !isDismissed("fast_loss_sync")) {
+    alerts.push({
+      id: "fast_loss_sync",
+      severity: "warn",
+      title: `MacroCore: bajada rápida (${macro.weeklyDeltaKg} kg/sem)`,
+      body: "Para proteger tu fuerza hacia los 100 kg en banca y 8 dominadas, evita bajar más de 0.7 kg/sem; revisa tus calorías en MacroCore.",
+      actionLabel: "Entendido",
+      actionType: "nutrition",
+    });
+  }
+
+  // 7. In-progress monthly test reminder
   const openTest = state.monthlyTests.find((t) => t.status === "in_progress");
   if (openTest && !isDismissed("resume_monthly_test")) {
     alerts.push({

@@ -1,3 +1,4 @@
+import { readMacroCoreSummary } from "./macroSync.js";
 import { calculatePlates } from "./plates.js";
 import {
   calculatePrescription,
@@ -43,12 +44,29 @@ export function buildAiPromptContext(state, today) {
   const latestTest = [...state.monthlyTests].sort((a, b) => b.date.localeCompare(a.date))[0];
   const latestFarmers = state.farmersWalks[state.farmersWalks.length - 1];
 
+  const macro = readMacroCoreSummary(today);
   const lines = [
     `# Reporte semanal Hybrid Coach — ${state.profile.name} (${today})`,
     `- Semana del plan: S${weekNum} | Racha: ${streak.current} d (mejor ${streak.best} d) | Sesiones totales: ${streak.totalSessions}`,
     `- Gimnasio: ${state.profile.gymName} | Barra: ${state.settings.barWeightKg} kg | Discos: ${state.settings.availablePlatesKg.join(", ")} kg`,
     `- Cardio: Bloque ${state.cardioBlock} (${state.cardioGoodRunsInBlock}/4 salidas buenas) | Dominadas meta: ${state.profile.goalPullups} | Ref. empuje: ~${benchEst.estimatedKg} kg`,
   ];
+
+  if (macro) {
+    const parts = [];
+    if (macro.latestWeightKg !== null) parts.push(`peso ${macro.latestWeightKg} kg`);
+    if (macro.weeklyDeltaKg !== null) {
+      parts.push(`ritmo ${macro.weeklyDeltaKg > 0 ? "+" : ""}${macro.weeklyDeltaKg} kg/sem`);
+    }
+    if (macro.avgCalories7d !== null) {
+      parts.push(`prom 7d ${macro.avgCalories7d} kcal / ${macro.avgProtein7d ?? "—"}g prot`);
+    } else if (macro.targetCalories) {
+      parts.push(`meta fija ${macro.targetCalories} kcal / ${macro.targetProtein ?? "—"}g prot`);
+    }
+    if (parts.length) {
+      lines.push(`- Nutrición (sync MacroCore): ${parts.join(" · ")}`);
+    }
+  }
 
   lines.push("", "## Fuerza (últimos 14 días / recientes)");
   if (fallbackStrength.length === 0) {
@@ -228,9 +246,86 @@ export function replyLocalCoach(question, state, today) {
   return `Estoy operando en **modo local (offline)** con todo tu historial cargado. Puedes preguntarme cosas como:\n• "¿Qué me toca hoy?"\n• "¿Qué discos pongo para 67.5 kg?"\n• "¿Cómo voy hacia los 100 kg en banca?"\n• "¿Cuánto me toca en sentadilla / dominada / remo?"\n\nSi quieres respuestas abiertas con IA generativa, puedes conectar tu propia API key (Gemini/OpenAI/Claude) en **Ajustes → Coach IA**, o usar el botón **Copiar resumen para IA**.`;
 }
 
+async function callGeminiInteractionsFast(apiKey, preferredModel, systemPrompt, userMessage) {
+  const cleanPreferred = (preferredModel || "").trim();
+  const isDeprecated = /^gemini-(1\.5|2\.0|2\.5)-/i.test(cleanPreferred);
+  const startModel = cleanPreferred && !isDeprecated ? cleanPreferred : "gemini-3.5-flash-lite";
+  const chain = Array.from(
+    new Set([
+      startModel,
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+      "gemini-3.1-flash-lite",
+      "gemini-4-hydrogen",
+    ]),
+  );
+
+  let lastErr = "HTTP error";
+  for (let i = 0; i < chain.length; i++) {
+    const model = chain[i];
+    const isLast = i === chain.length - 1;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), isLast ? 20000 : 7500);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          model,
+          system_instruction: systemPrompt,
+          input: userMessage,
+          store: false,
+          generation_config: {
+            thinking_level: model.includes("lite") ? "minimal" : "low",
+            max_output_tokens: 900,
+          },
+        }),
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.output_text === "string" && data.output_text.trim()) {
+          return data.output_text.trim();
+        }
+        const steps = Array.isArray(data.steps) ? data.steps : [];
+        for (let s = steps.length - 1; s >= 0; s--) {
+          if (steps[s]?.type === "model_output" && Array.isArray(steps[s].content)) {
+            const txt = steps[s].content
+              .filter((c) => c?.type === "text" && c.text)
+              .map((c) => c.text)
+              .join("")
+              .trim();
+            if (txt) return txt;
+          }
+        }
+      } else {
+        const body = await res.text();
+        lastErr = `HTTP ${res.status}`;
+        if (res.status === 401 || res.status === 402 || res.status === 403 || /API_KEY_INVALID/i.test(body)) {
+          throw new Error(lastErr);
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && /^HTTP 40[123]$/.test(err.message)) throw err;
+      lastErr = err instanceof Error ? err.message : "timeout";
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(lastErr);
+}
+
 export async function askCoach(question, state, today) {
   const { aiProvider, aiApiKey, aiModel } = state.settings;
-  if (aiProvider === "local" || !aiApiKey.trim()) {
+  const macro = readMacroCoreSummary(today);
+  const effectiveKey =
+    (aiApiKey || "").replace(/[\s"'`]+/g, "") ||
+    (aiProvider === "gemini" ? macro?.sharedGeminiApiKey || "" : "");
+
+  if (aiProvider === "local" || !effectiveKey) {
     return replyLocalCoach(question, state, today);
   }
 
@@ -240,27 +335,19 @@ export async function askCoach(question, state, today) {
 
   try {
     if (aiProvider === "gemini") {
-      const model = aiModel.trim() || "gemini-2.5-flash";
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(aiApiKey.trim())}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            { parts: [{ text: `${systemPrompt}\n\n${context}\n\nPregunta de Sergio: ${question}` }] },
-          ],
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text.trim();
+      return await callGeminiInteractionsFast(
+        effectiveKey,
+        aiModel,
+        systemPrompt,
+        `${context}\n\nPregunta de Sergio: ${question}`,
+      );
     } else if (aiProvider === "openai") {
       const model = aiModel.trim() || "gpt-4o-mini";
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${aiApiKey.trim()}`,
+          Authorization: `Bearer ${effectiveKey}`,
         },
         body: JSON.stringify({
           model,
@@ -279,7 +366,7 @@ export async function askCoach(question, state, today) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-api-key": aiApiKey.trim(),
+          "x-api-key": effectiveKey,
           "anthropic-version": "2023-06-01",
           "anthropic-dangerous-direct-browser-access": "true",
         },

@@ -25,14 +25,11 @@ import {
   isStrengthSession,
   scaleRestSeconds,
 } from "./logic/schedule.js";
+import { MACROCORE_URL } from "./logic/macroSync.js";
 import {
-  compressImageFile,
-  deletePhoto,
   downloadJsonFile,
-  loadPhotos,
   loadState,
   normalizeState,
-  savePhoto,
   saveState,
 } from "./storage/db.js";
 import { icon } from "./ui/icons.js";
@@ -55,11 +52,10 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
-const APP_VERSION = "v2.8.0";
+const APP_VERSION = "v2.10.0";
 const wakeLock = new WakeLockManager();
 
 let state;
-let photos = [];
 let activeTab = "today";
 let progressSubTab = "overview";
 let strengthFilter = "all";
@@ -388,7 +384,6 @@ function render() {
   const weekNum = getPlanWeek(state, today);
   const ctx = {
     state,
-    photos,
     today,
     progressSubTab,
     strengthFilter,
@@ -444,6 +439,9 @@ function render() {
         </div>
         <div class="topbar-actions">
           ${activeTab === "today" && loggedSetsCount > 0 ? `<button class="finish-pill" data-action="finish-workout">${icon("check", 14)} Terminar</button>` : ""}
+          <a class="streak-chip" href="${MACROCORE_URL}" title="Abrir MacroCore (Nutrición y Cuerpo)" style="text-decoration:none;color:var(--text-secondary)">
+            Kcal ↗
+          </a>
           <span class="streak-chip ${streak.current === 0 ? "zero" : ""} num" title="Racha actual">
             ${icon("flame", 14)} ${streak.current}
           </span>
@@ -479,7 +477,7 @@ function render() {
         </button>
       </nav>
 
-      ${renderModal(activeModal, state, photos, Boolean(deferredInstallPrompt), confirmKey)}
+      ${renderModal(activeModal, state, Boolean(deferredInstallPrompt), confirmKey)}
 
       ${
         toastText
@@ -1439,15 +1437,6 @@ function attachEventListeners() {
         break;
       }
 
-      case "delete-photo": {
-        const id = btn.dataset.id;
-        deletePhoto(id).then(() => {
-          photos = photos.filter((p) => p.id !== id);
-          showToast("Foto eliminada");
-        });
-        break;
-      }
-
       case "dismiss-alert": {
         const alertId = btn.dataset.alert;
         state.dismissedAlerts[alertId] = addDays(today, 7);
@@ -1666,7 +1655,6 @@ function attachEventListeners() {
           app: "hybrid-coach",
           version: state.schemaVersion,
           state: safeState,
-          photos,
         };
         downloadJsonFile(backup, `hybrid-coach-backup-${today}.json`);
         showToast("Copia JSON descargada (sin API Key)");
@@ -1759,22 +1747,6 @@ function attachEventListeners() {
     const el = event.target;
     if (!el) return;
 
-    if (el.id === "photo-file") {
-      const file = el.files?.[0];
-      const view = document.getElementById("photo-view")?.value || "front";
-      if (file) {
-        compressImageFile(file)
-          .then(async ({ dataUrl, sizeKb }) => {
-            const photo = { id: `ph_${Date.now()}`, date: today, view, dataUrl, sizeKb };
-            await savePhoto(photo);
-            photos = [...photos, photo];
-            showToast(`Foto guardada (${sizeKb} KB)`);
-          })
-          .catch(() => showToast("No se pudo procesar la foto"));
-      }
-      return;
-    }
-
     if (el.id === "import-json-file") {
       const file = el.files?.[0];
       if (!file) return;
@@ -1785,12 +1757,6 @@ function attachEventListeners() {
           if (!parsed?.state?.exercises) throw new Error("Formato inválido");
           state = normalizeState(parsed.state);
           await saveState(state);
-          if (Array.isArray(parsed.photos)) {
-            for (const photo of parsed.photos) {
-              if (photo?.id && photo?.dataUrl) await savePhoto(photo);
-            }
-            photos = await loadPhotos();
-          }
           selectedSessionKey = "";
           selectedExerciseId = "";
           for (const k of Object.keys(setInputs)) delete setInputs[k];
@@ -1972,7 +1938,6 @@ async function checkForAppUpdate() {
 
 async function boot() {
   state = await loadState();
-  photos = await loadPhotos();
   today = formatDate();
   selectedWeekDate = today;
 

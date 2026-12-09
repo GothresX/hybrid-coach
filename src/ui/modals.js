@@ -1,10 +1,11 @@
+import { readMacroCoreSummary } from "../logic/macroSync.js";
 import { getExerciseHistory } from "../logic/progression.js";
 import { getSessionTitle } from "../logic/schedule.js";
 import { escapeHtml } from "../utils/format.js";
 import { renderEquipmentPill, renderExerciseArt } from "./exerciseArt.js";
 import { icon } from "./icons.js";
 
-export function renderModal(modal, state, photos, canInstallPwa, confirmKey = "") {
+export function renderModal(modal, state, canInstallPwa, confirmKey = "") {
   if (!modal) return "";
   let title = "";
   let body = "";
@@ -370,16 +371,22 @@ export function renderModal(modal, state, photos, canInstallPwa, confirmKey = ""
         </div>
         ${
           state.settings.aiProvider !== "local"
-            ? `<div class="field">
-                <label for="set-ai-key">API Key</label>
-                <input id="set-ai-key" class="input" type="password" value="${escapeHtml(state.settings.aiApiKey)}" placeholder="Pega tu API key" data-action="change-ai-key" />
-              </div>`
+            ? (() => {
+                const sharedKey =
+                  state.settings.aiProvider === "gemini"
+                    ? readMacroCoreSummary(new Date().toISOString().slice(0, 10))?.sharedGeminiApiKey
+                    : "";
+                return `<div class="field">
+                  <label for="set-ai-key">API Key${sharedKey && !state.settings.aiApiKey ? " (detectada desde MacroCore ✓)" : ""}</label>
+                  <input id="set-ai-key" class="input" type="password" value="${escapeHtml(state.settings.aiApiKey)}" placeholder="${sharedKey ? "Usando clave compartida de MacroCore" : "Pega tu API key"}" data-action="change-ai-key" />
+                </div>`;
+              })()
             : ""
         }
       </div>
 
       <div class="card card-compact" style="display:flex;flex-direction:column;gap:8px">
-        <div class="warmup-title">Versión y datos (v2.8.0)</div>
+        <div class="warmup-title">Versión y datos (v2.10.0)</div>
         <button class="btn btn-primary btn-sm btn-block" data-action="check-update">
           ${icon("refresh", 16)} Buscar actualización de la app
         </button>
