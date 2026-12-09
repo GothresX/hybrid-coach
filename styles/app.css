@@ -1942,3 +1942,46 @@ textarea:focus-visible {
 .pager-btn:not(:disabled):active {
   transform: scale(0.97);
 }
+
+
+/* Home circuit focused view (matching Upper A / Upper B / Lower) */
+.home-round-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.home-round-pill {
+  min-height: 36px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.home-round-pill.active {
+  background: var(--accent-primary-soft);
+  border-color: var(--border-accent-strong);
+  color: var(--text-primary);
+}
+.home-round-pill.done {
+  border-color: rgba(48, 209, 88, 0.35);
+  color: var(--accent-success);
+}
+.home-set-head,
+.home-set-row {
+  grid-template-columns: 36px 1fr 84px 44px;
+}
+.home-set-head span:nth-child(3),
+.home-set-head span:nth-child(4) {
+  text-align: center;
+}
+.home-set-row.home-active-row {
+  background: var(--accent-primary-soft);
+  border-radius: 10px;
+}

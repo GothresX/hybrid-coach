@@ -306,6 +306,12 @@ const SHORT_LABELS = {
   seated_calf_raise: "Calves",
   hanging_knee_raise: "Knee Raise",
   wall_tibialis_raise: "Tibialis",
+  hc_pullups: "Pull-Ups",
+  hc_pushups: "Push-Ups",
+  hc_row: "DB Row",
+  hc_lunge: "Glute Br.",
+  hc_plank: "Plank",
+  hc_jumps: "Swings",
 };
 
 export function getShortExerciseLabel(exerciseId, fallbackName = "") {

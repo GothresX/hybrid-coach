@@ -76,7 +76,13 @@ export function renderTodayView(ctx) {
       <div class="muted" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
         ${isPractice ? '<span style="color:var(--accent-warn);font-weight:600">Práctica · </span>' : ""}
         ${doneToday && !draft ? '<span style="color:var(--accent-success);font-weight:600">Hecho hoy · </span>' : ""}
-        ${isStrengthSession(sessionType) ? `<span class="num">${completedCount}/${exercises.length}</span> ejercicios` : escapeHtml(getSessionTitle(sessionType))}
+        ${
+          isStrengthSession(sessionType)
+            ? `<span class="num">${completedCount}/${exercises.length}</span> ejercicios`
+            : sessionType === "home_hybrid"
+              ? `Ronda <span class="num">${ctx.homeDraft.activeRound + 1}/4</span> · <span class="num">${state.homeCircuit.filter((it) => ctx.homeDraft.completed[`${it.id}_${ctx.homeDraft.activeRound}`]).length}/${state.homeCircuit.length}</span> ej.`
+              : escapeHtml(getSessionTitle(sessionType))
+        }
       </div>
       <div class="today-subbar-actions">
         <button class="picker-btn" data-action="open-session-picker">
@@ -504,83 +510,223 @@ function renderCardioView(ctx, sessionKind, doneToday) {
 
 function renderHomeCircuitView(ctx, isTestWeek, doneToday) {
   const { state, homeDraft } = ctx;
+  const circuit = state.homeCircuit;
+  if (!circuit || circuit.length === 0) return "";
+
   const bestPullups = Math.max(
     state.profile.baselinePullups,
     ...state.monthlyTests.filter((t) => t.status === "completed").map((t) => t.pullups ?? 0),
   );
 
+  const activeRound = Math.max(0, Math.min(3, homeDraft.activeRound ?? 0));
+  const activeIdx = Math.max(
+    0,
+    circuit.findIndex((item) => item.id === homeDraft.selectedExId),
+  );
+  const activeItem = circuit[activeIdx] ?? circuit[0];
+  const prevItem = activeIdx > 0 ? circuit[activeIdx - 1] : null;
+  const nextItem = activeIdx + 1 < circuit.length ? circuit[activeIdx + 1] : null;
+
+  const getHomeEquipment = (id) =>
+    id === "hc_row" || id === "hc_lunge" || id === "hc_jumps" ? "dumbbell" : "bodyweight";
+  const getHomeLabel = (item) =>
+    item.id === "hc_pullups" && bestPullups >= 5 ? "Strict Pull-Ups (≥5)" : item.name;
+
+  const totalDoneChecks = Object.values(homeDraft.completed ?? {}).filter(Boolean).length;
+  const totalRequiredChecks = circuit.length * 4;
+  const baseRoundRestSec = homeDraft.extendedRestAlert ? 90 : 60;
+  const roundRestLabel = formatClock(scaleRestSeconds(baseRoundRestSec, state.settings.restScale));
+
+  // Round selector pills (R1 .. R4)
+  const roundPillsHtml = `
+    <div class="home-round-strip" role="tablist" aria-label="Rondas del circuito">
+      ${[0, 1, 2, 3]
+        .map((rIdx) => {
+          const doneInR = circuit.filter((it) => homeDraft.completed[`${it.id}_${rIdx}`]).length;
+          const fullDone = doneInR >= circuit.length;
+          const isCur = rIdx === activeRound;
+          return `
+            <button
+              class="home-round-pill ${isCur ? "active" : ""} ${fullDone ? "done" : ""}"
+              data-action="home-select-round"
+              data-round="${rIdx}"
+              role="tab"
+              aria-selected="${isCur}"
+            >
+              <span>R${rIdx + 1}</span>
+              ${fullDone ? icon("check", 12) : `<span class="num" style="opacity:0.7;font-size:10px">${doneInR}/${circuit.length}</span>`}
+            </button>
+          `;
+        })
+        .join("")}
+    </div>
+  `;
+
+  // 1. Same horizontal circular exercise story rail as Upper A / Upper B / Lower
+  const railHtml = `
+    <div class="exercise-rail" id="exercise-rail" role="tablist" aria-label="Ejercicios del circuito en casa">
+      ${circuit
+        .map((item, idx) => {
+          const eq = getHomeEquipment(item.id);
+          const meta = getEquipmentMeta(eq);
+          const roundsDoneForEx = [0, 1, 2, 3].filter((r) => homeDraft.completed[`${item.id}_${r}`]).length;
+          const doneThisRound = Boolean(homeDraft.completed[`${item.id}_${activeRound}`]);
+          const allFourDone = roundsDoneForEx >= 4;
+          const isSelected = idx === activeIdx;
+          const shortName = getShortExerciseLabel(item.id, getHomeLabel(item));
+
+          return `
+            <button
+              class="rail-item ${isSelected ? "active" : ""} ${doneThisRound || allFourDone ? "done" : ""}"
+              style="--eq-color:${meta.color};--eq-bg:${meta.bg}"
+              data-action="home-select-exercise"
+              data-ex="${item.id}"
+              role="tab"
+              aria-selected="${isSelected}"
+              aria-label="${idx + 1}. ${escapeHtml(getHomeLabel(item))}"
+            >
+              <span class="rail-ring">
+                <span class="rail-avatar">
+                  ${renderExerciseCircleThumb(item.id, eq)}
+                </span>
+                ${
+                  doneThisRound || allFourDone
+                    ? `<span class="rail-check-badge">${icon("check", 11)}</span>`
+                    : roundsDoneForEx > 0
+                      ? `<span class="rail-partial-badge num">${roundsDoneForEx}/4</span>`
+                      : `<span class="rail-partial-badge num">${idx + 1}</span>`
+                }
+              </span>
+              <span class="rail-label">${escapeHtml(shortName)}</span>
+            </button>
+          `;
+        })
+        .join("")}
+    </div>
+  `;
+
+  // 2. Single clean focused exercise card (identical design to Upper A / Upper B / Lower)
+  const activeEq = getHomeEquipment(activeItem.id);
+  const activeLabel = getHomeLabel(activeItem);
+  const activeRounds = homeDraft.rounds[activeItem.id] ?? [
+    activeItem.target,
+    activeItem.target,
+    activeItem.target,
+    activeItem.target,
+  ];
+  const allRoundsDoneForActive = [0, 1, 2, 3].every(
+    (r) => homeDraft.completed[`${activeItem.id}_${r}`],
+  );
+  const unitLabel = activeItem.mode === "seconds" ? "SEG" : "REPS";
+  const targetBadge = `${activeItem.target}${activeItem.mode === "seconds" ? " s" : " reps"}`;
+
+  const roundRowsHtml = [0, 1, 2, 3]
+    .map((rIdx) => {
+      const checked = Boolean(homeDraft.completed[`${activeItem.id}_${rIdx}`]);
+      const isActiveRow = rIdx === activeRound && !checked;
+      return `
+        <div class="set-table-row home-set-row ${checked ? "checked" : ""} ${isActiveRow ? "home-active-row" : ""}">
+          <span class="set-idx num">R${rIdx + 1}</span>
+          <span class="set-prev-cell num">Meta ${targetBadge}</span>
+          <input
+            class="set-input num"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            value="${activeRounds[rIdx]}"
+            data-action="home-round-input"
+            data-ex="${activeItem.id}"
+            data-round="${rIdx}"
+            aria-label="${escapeHtml(activeLabel)} ronda ${rIdx + 1}"
+          />
+          <button
+            class="set-check-btn ${checked ? "checked" : ""}"
+            data-action="home-toggle-round"
+            data-ex="${activeItem.id}"
+            data-round="${rIdx}"
+            aria-label="${checked ? `Desmarcar ronda ${rIdx + 1}` : `Completar ronda ${rIdx + 1}`}"
+          >
+            ${icon("check", 18)}
+          </button>
+        </div>
+      `;
+    })
+    .join("");
+
+  const timedBoxHtml =
+    activeItem.mode === "seconds"
+      ? `
+        <div class="card card-compact" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg-input);margin:0">
+          <div>
+            <div class="warmup-title" style="margin:0">Cronómetro ejercicio (${activeItem.target} s)</div>
+            <div class="timer-digits" id="plank-timer-digits">${formatClock(homeDraft.plankTimerSec)}</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" data-action="home-timer-toggle" aria-label="Iniciar o pausar cronómetro">${homeDraft.plankRunning ? icon("pause", 16) : icon("play", 16)}</button>
+            <button class="btn btn-secondary btn-sm" data-action="home-timer-preset" data-sec="${activeItem.target}">${activeItem.target}s</button>
+            <button class="btn btn-secondary btn-sm" data-action="home-timer-preset" data-sec="60">60s</button>
+          </div>
+        </div>
+      `
+      : "";
+
+  const focusedCardHtml = `
+    <section class="exercise-card focused-card ${allRoundsDoneForActive ? "all-done" : ""}" aria-label="${escapeHtml(activeLabel)}">
+      <div class="focused-hero">
+        <div class="focused-art-btn" style="cursor:default">
+          ${renderExerciseArt(activeItem.id, activeEq, "md")}
+        </div>
+        <div class="focused-hero-info">
+          <div class="focused-title-row">
+            <h2 class="ex-name focused-ex-name">${activeIdx + 1}. ${escapeHtml(activeLabel)}</h2>
+          </div>
+          <div class="ex-meta-line">
+            ${renderEquipmentPill(activeEq)}
+            <span class="ex-meta-tag">Ronda ${activeRound + 1} de 4</span>
+          </div>
+          <div class="ex-meta-line focused-submeta">
+            <span class="num">4 × ${targetBadge}</span>
+            <span>·</span>
+            <span class="num">⏱ 10s entre ej. · ${roundRestLabel} fin ronda</span>
+          </div>
+        </div>
+      </div>
+
+      ${activeItem.levelNote ? `<div class="muted" style="font-size:12px;line-height:1.45">${escapeHtml(activeItem.levelNote)}</div>` : ""}
+
+      ${timedBoxHtml}
+
+      <div class="set-table">
+        <div class="set-table-head home-set-head">
+          <span>Rnd</span>
+          <span>Meta</span>
+          <span>${unitLabel}</span>
+          <span></span>
+        </div>
+        ${roundRowsHtml}
+      </div>
+
+      <div class="focused-pager">
+        <button class="pager-btn" data-action="home-select-exercise" data-ex="${prevItem ? prevItem.id : ""}" ${prevItem ? "" : "disabled"}>
+          ${icon("chevronLeft", 16)} Anterior
+        </button>
+        <span class="muted num" style="font-size:12px;font-weight:600">${activeIdx + 1} / ${circuit.length}</span>
+        <button class="pager-btn" data-action="home-select-exercise" data-ex="${nextItem ? nextItem.id : ""}" ${nextItem ? "" : "disabled"}>
+          Siguiente ${icon("chevronRight", 16)}
+        </button>
+      </div>
+    </section>
+  `;
+
   return `
-    <div class="card" style="display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span class="muted">4 rondas · técnica/metabólica (2–3 RIR) · descanso 60 s</span>
-        ${doneToday ? `<span class="tag tag-green">${icon("check", 13)} Hecho</span>` : ""}
-      </div>
-
-      ${isTestWeek ? `<button class="btn btn-primary btn-block" data-action="open-modal" data-modal="monthly_test">${icon("award", 18)} Registrar pruebas mensuales</button>` : ""}
-
-      ${homeDraft.extendedRestAlert ? '<div class="tag tag-warn" style="padding:8px 10px">Una ronda bajó de la meta → usa 90 s de descanso</div>' : ""}
-
-      <div class="card card-compact" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg-input)">
-        <div>
-          <div class="warmup-title" style="margin:0">Cronómetro casa</div>
-          <div class="timer-digits" id="plank-timer-digits">${formatClock(homeDraft.plankTimerSec)}</div>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-primary btn-sm" data-action="home-timer-toggle">${homeDraft.plankRunning ? icon("pause", 16) : icon("play", 16)}</button>
-          <button class="btn btn-secondary btn-sm" data-action="home-timer-preset" data-sec="60">60s</button>
-          <button class="btn btn-secondary btn-sm" data-action="home-timer-preset" data-sec="90">90s</button>
-        </div>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:10px">
-        ${state.homeCircuit
-          .map((item) => {
-            const rounds = homeDraft.rounds[item.id] ?? [
-              item.target,
-              item.target,
-              item.target,
-              item.target,
-            ];
-            const label =
-              item.id === "hc_pullups" && bestPullups >= 5
-                ? "Strict Pull-Ups (≥5)"
-                : item.name;
-            const homeEq =
-              item.id === "hc_row" || item.id === "hc_lunge" || item.id === "hc_jumps"
-                ? "dumbbell"
-                : "bodyweight";
-            return `
-              <div class="circuit-row">
-                <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
-                  <div class="ex-title-with-art">
-                    ${renderExerciseArt(item.id, homeEq, "sm")}
-                    <div style="min-width:0">
-                      <strong style="font-size:14px">${escapeHtml(label)}</strong>
-                      <div style="margin-top:2px">${renderEquipmentPill(homeEq)}</div>
-                    </div>
-                  </div>
-                  <span class="tag tag-neutral">${item.target}${item.mode === "seconds" ? " s" : " reps"}</span>
-                </div>
-                <div class="rounds-grid">
-                  ${[0, 1, 2, 3]
-                    .map(
-                      (rIdx) => `
-                    <div class="round-input-wrap">
-                      <span>R${rIdx + 1}</span>
-                      <input class="round-input num" type="number" min="0" value="${rounds[rIdx]}" data-action="home-round-input" data-ex="${item.id}" data-round="${rIdx}" aria-label="${escapeHtml(label)} ronda ${rIdx + 1}" />
-                    </div>
-                  `,
-                    )
-                    .join("")}
-                </div>
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-
-      <button class="btn btn-success btn-block" data-action="save-home-circuit">
-        ${icon("check", 18)} Guardar circuito (4 rondas)
+    ${isTestWeek ? `<button class="btn btn-primary btn-block" data-action="open-modal" data-modal="monthly_test">${icon("award", 18)} Registrar pruebas mensuales</button>` : ""}
+    ${homeDraft.extendedRestAlert ? '<div class="tag tag-warn" style="padding:8px 10px">Una ronda bajó de la meta → descanso al fin de ronda subido a 90 s</div>' : ""}
+    ${roundPillsHtml}
+    ${railHtml}
+    ${focusedCardHtml}
+    <div class="today-footer-actions">
+      <button class="btn ${totalDoneChecks >= totalRequiredChecks ? "btn-success" : "btn-primary"} btn-block" data-action="save-home-circuit">
+        ${icon("check", 18)} ${doneToday ? "Actualizar circuito en casa" : `Guardar circuito (${totalDoneChecks}/${totalRequiredChecks} checks)`}
       </button>
     </div>
   `;
@@ -1044,8 +1190,8 @@ export function renderRestBar(state) {
           <span class="rest-label">${escapeHtml(timer.label)}</span>
         </div>
         <div class="rest-bar-controls">
-          <button class="rest-chip-btn" data-action="rest-adjust" data-delta="-15">−15s</button>
-          <button class="rest-chip-btn" data-action="rest-adjust" data-delta="30">+30s</button>
+          <button class="rest-chip-btn" data-action="rest-adjust" data-delta="${timer.totalSec <= 20 ? -5 : -15}">${timer.totalSec <= 20 ? "−5s" : "−15s"}</button>
+          <button class="rest-chip-btn" data-action="rest-adjust" data-delta="${timer.totalSec <= 20 ? 10 : 30}">${timer.totalSec <= 20 ? "+10s" : "+30s"}</button>
           <button class="rest-close-btn" data-action="rest-skip" aria-label="Saltar descanso">${icon("x", 16)}</button>
         </div>
       </div>

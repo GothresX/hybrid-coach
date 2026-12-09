@@ -32,6 +32,7 @@ import {
   normalizeState,
   saveState,
 } from "./storage/db.js";
+import { getShortExerciseLabel } from "./ui/exerciseArt.js";
 import { icon } from "./ui/icons.js";
 import { renderModal } from "./ui/modals.js";
 import {
@@ -52,7 +53,7 @@ import {
 } from "./utils/audio.js";
 import { escapeHtml, formatShortDate } from "./utils/format.js";
 
-const APP_VERSION = "v2.10.0";
+const APP_VERSION = "v2.11.0";
 const wakeLock = new WakeLockManager();
 
 let state;
@@ -95,8 +96,11 @@ let cardioTimer = {
 };
 
 const homeDraft = {
+  activeRound: 0,
+  selectedExId: "",
   rounds: {},
-  plankTimerSec: 60,
+  completed: {},
+  plankTimerSec: 45,
   plankRunning: false,
   plankEndTimeMs: null,
   lastBeepSec: -1,
@@ -172,6 +176,14 @@ function ensureSelectedExerciseInitialized() {
   if (!state) return;
   const sessionType =
     state.activeDraft?.sessionType ?? todayViewOverride ?? getScheduledSession(state, today);
+  if (sessionType === "home_hybrid") {
+    const circuit = state.homeCircuit ?? [];
+    if (circuit.length > 0 && !circuit.some((item) => item.id === homeDraft.selectedExId)) {
+      homeDraft.selectedExId = circuit[0].id;
+      shouldCenterActiveCircle = true;
+    }
+    return;
+  }
   if (!isStrengthSession(sessionType)) return;
   const exercises = state.exercises.filter((ex) => ex.sessionId === sessionType);
   const key = `${today}_${sessionType}`;
@@ -1286,6 +1298,101 @@ function attachEventListeners() {
         break;
       }
 
+      case "home-select-exercise": {
+        const exId = btn.dataset.ex;
+        const item = state.homeCircuit.find((c) => c.id === exId);
+        if (!item) break;
+        if (homeDraft.selectedExId !== exId) {
+          homeDraft.selectedExId = exId;
+          homeDraft.plankRunning = false;
+          homeDraft.plankEndTimeMs = null;
+          if (item.mode === "seconds") homeDraft.plankTimerSec = item.target;
+          shouldCenterActiveCircle = true;
+          syncWakeLock();
+          render();
+        }
+        break;
+      }
+
+      case "home-select-round": {
+        const rIdx = Math.max(0, Math.min(3, Number(btn.dataset.round ?? 0)));
+        homeDraft.activeRound = rIdx;
+        homeDraft.plankRunning = false;
+        homeDraft.plankEndTimeMs = null;
+        const firstPending =
+          state.homeCircuit.find((it) => !homeDraft.completed[`${it.id}_${rIdx}`]) ??
+          state.homeCircuit[0];
+        if (firstPending) {
+          homeDraft.selectedExId = firstPending.id;
+          if (firstPending.mode === "seconds") homeDraft.plankTimerSec = firstPending.target;
+          shouldCenterActiveCircle = true;
+        }
+        syncWakeLock();
+        render();
+        break;
+      }
+
+      case "home-toggle-round": {
+        unlockAudio();
+        const exId = btn.dataset.ex;
+        const rIdx = Math.max(0, Math.min(3, Number(btn.dataset.round ?? 0)));
+        const circuit = state.homeCircuit;
+        const exIdx = circuit.findIndex((c) => c.id === exId);
+        if (exIdx < 0) break;
+
+        const key = `${exId}_${rIdx}`;
+        const nowDone = !homeDraft.completed[key];
+        homeDraft.completed[key] = nowDone;
+        vibrateTap(state.settings.vibrateEnabled);
+
+        if (nowDone) {
+          homeDraft.plankRunning = false;
+          homeDraft.plankEndTimeMs = null;
+
+          if (exIdx < circuit.length - 1) {
+            // 10s transition rest between exercises, auto-advance to next exercise in order
+            const nextItem = circuit[exIdx + 1];
+            const nextShort = getShortExerciseLabel(nextItem.id, nextItem.name);
+            homeDraft.selectedExId = nextItem.id;
+            homeDraft.activeRound = rIdx;
+            if (nextItem.mode === "seconds") homeDraft.plankTimerSec = nextItem.target;
+            shouldCenterActiveCircle = true;
+            state.activeRestTimer = {
+              endTimeMs: Date.now() + 10 * 1000,
+              totalSec: 10,
+              label: `Transición 10s → ${nextShort} (R${rIdx + 1})`,
+            };
+            lastRestBeepSec = -1;
+            persist();
+          } else if (rIdx < 3) {
+            // End of round 1, 2, or 3 -> full round rest (60s or 90s) and advance to next round exercise 1
+            const baseRest = homeDraft.extendedRestAlert ? 90 : 60;
+            const restSec = scaleRestSeconds(baseRest, state.settings.restScale);
+            const firstEx = circuit[0];
+            homeDraft.activeRound = rIdx + 1;
+            homeDraft.selectedExId = firstEx.id;
+            if (firstEx.mode === "seconds") homeDraft.plankTimerSec = firstEx.target;
+            shouldCenterActiveCircle = true;
+            state.activeRestTimer = {
+              endTimeMs: Date.now() + restSec * 1000,
+              totalSec: restSec,
+              label: `Fin Ronda ${rIdx + 1} · Descanso → Ronda ${rIdx + 2}`,
+            };
+            lastRestBeepSec = -1;
+            persist();
+            showToast(`Ronda ${rIdx + 1} lista · Descansa ${formatClock(restSec)}`);
+          } else {
+            // Finished last exercise of Round 4
+            state.activeRestTimer = null;
+            persist();
+            showToast("¡4 rondas completadas! Toca Guardar circuito");
+          }
+        }
+        syncWakeLock();
+        render();
+        break;
+      }
+
       case "home-timer-toggle":
         unlockAudio();
         if (homeDraft.plankRunning) {
@@ -1353,6 +1460,12 @@ function attachEventListeners() {
         }
 
         todayViewOverride = null;
+        state.activeRestTimer = null;
+        homeDraft.activeRound = 0;
+        homeDraft.selectedExId = state.homeCircuit[0]?.id ?? "";
+        homeDraft.completed = {};
+        homeDraft.rounds = {};
+        homeDraft.extendedRestAlert = false;
         persist();
         showToast(
           allHit ? "4 rondas al 100 % — metas subidas" : "Circuito en casa guardado",
@@ -1740,6 +1853,20 @@ function attachEventListeners() {
             : Math.max(0, Number.isFinite(num) ? num : 0);
         persist();
       }
+    } else if (el.dataset.action === "home-round-input") {
+      const exId = el.dataset.ex;
+      const roundIdx = Number(el.dataset.round ?? 0);
+      const item = state.homeCircuit.find((c) => c.id === exId);
+      if (item) {
+        const rounds = homeDraft.rounds[exId] ?? [item.target, item.target, item.target, item.target];
+        const parsed = Number(el.value);
+        rounds[roundIdx] = Math.max(0, Number.isFinite(parsed) ? parsed : 0);
+        homeDraft.rounds[exId] = rounds;
+        homeDraft.extendedRestAlert = state.homeCircuit.some((c) => {
+          const r = homeDraft.rounds[c.id];
+          return Array.isArray(r) && r.some((val) => val < c.target);
+        });
+      }
     }
   });
 
@@ -1807,9 +1934,13 @@ function attachEventListeners() {
       const item = state.homeCircuit.find((c) => c.id === exId);
       if (!item) return;
       const rounds = homeDraft.rounds[exId] ?? [item.target, item.target, item.target, item.target];
-      rounds[roundIdx] = Math.max(0, Number(el.value));
+      const parsed = Number(el.value);
+      rounds[roundIdx] = Math.max(0, Number.isFinite(parsed) ? parsed : 0);
       homeDraft.rounds[exId] = rounds;
-      homeDraft.extendedRestAlert = rounds.some((val) => val < item.target);
+      homeDraft.extendedRestAlert = state.homeCircuit.some((c) => {
+        const r = homeDraft.rounds[c.id];
+        return Array.isArray(r) && r.some((val) => val < c.target);
+      });
       render();
     } else if (action === "change-schedule") {
       const dow = Number(el.dataset.dow);

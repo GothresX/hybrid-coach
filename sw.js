@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v2.10.0";
+const CACHE_VERSION = "v2.11.0";
 const CACHE_PREFIX = "hybrid-coach-";
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-${CACHE_VERSION}`;
